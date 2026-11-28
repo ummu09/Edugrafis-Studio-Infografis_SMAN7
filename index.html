@@ -1,0 +1,2505 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>EduGrafis Studio - SMAN 7 Pinrang & Media Pembelajaran 3D</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Font Awesome -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <!-- Three.js untuk Infografis 3D -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <!-- GLTFLoader untuk memuat file model 3D eksternal (.glb / .gltf) -->
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
+    <!-- Chart.js untuk Konverter Excel ke Grafik -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <!-- SheetJS (xlsx) untuk Membaca File Excel -->
+    <script src="https://cdn.sheetjs.com/xlsx-0.20.1/package/dist/xlsx.full.min.js"></script>
+    <!-- html2canvas untuk Export Infografis ke Gambar PNG -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+
+    <style>
+        body {
+            font-family: 'Plus Jakarta Sans', sans-serif;
+            background-color: #f0f9ff;
+            color: #1e293b;
+        }
+        /* Animasi Infografis Bergerak */
+        @keyframes floatSlow {
+            0%, 100% { transform: translateY(0px); }
+            50% { transform: translateY(-10px); }
+        }
+        @keyframes pulseGlow {
+            0%, 100% { transform: scale(1); filter: drop-shadow(0 0 8px rgba(250, 204, 21, 0.7)); }
+            50% { transform: scale(1.08); filter: drop-shadow(0 0 18px rgba(250, 204, 21, 1)); }
+        }
+        @keyframes rainFall {
+            0% { transform: translateY(-10px); opacity: 0; }
+            50% { opacity: 1; }
+            100% { transform: translateY(35px); opacity: 0; }
+        }
+        @keyframes arrowFlow {
+            0% { stroke-dashoffset: 24; }
+            100% { stroke-dashoffset: 0; }
+        }
+        .anim-float { animation: floatSlow 3.5s ease-in-out infinite; }
+        .anim-sun { animation: pulseGlow 3s ease-in-out infinite; }
+        .anim-rain-1 { animation: rainFall 1.4s linear infinite; }
+        .anim-rain-2 { animation: rainFall 1.4s linear infinite 0.5s; }
+        .anim-rain-3 { animation: rainFall 1.4s linear infinite 0.9s; }
+        .anim-flow { stroke-dasharray: 6; animation: arrowFlow 1s linear infinite; }
+
+        /* Custom Scrollbar */
+        ::-webkit-scrollbar { width: 8px; height: 8px; }
+        ::-webkit-scrollbar-track { background: #e0f2fe; }
+        ::-webkit-scrollbar-thumb { background: #0284c7; border-radius: 4px; }
+        ::-webkit-scrollbar-thumb:hover { background: #0369a1; }
+
+        .glass-card {
+            background: rgba(255, 255, 255, 0.95);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(186, 230, 253, 0.8);
+        }
+        .subject-card-active {
+            border-color: #0284c7 !important;
+            background: linear-gradient(135deg, #e0f2fe 0%, #f0fdf4 100%) !important;
+            box-shadow: 0 8px 20px -4px rgba(2, 132, 199, 0.18);
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+    <!-- Navbar -->
+    <header class="bg-gradient-to-r from-sky-700 via-teal-600 to-emerald-600 text-white shadow-lg sticky top-0 z-40">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3.5 flex flex-wrap items-center justify-between gap-3">
+            <div class="flex items-center gap-3">
+                <div class="bg-white/20 p-2.5 rounded-xl backdrop-blur-sm">
+                    <i class="fas fa-shapes text-2xl text-amber-300"></i>
+                </div>
+                <div>
+                    <h1 class="text-xl font-extrabold tracking-tight flex items-center gap-2">
+                        EduGrafis <span class="bg-amber-400 text-slate-900 text-xs px-2 py-0.5 rounded-full font-bold">SMAN 7 PINRANG</span>
+                    </h1>
+                    <p class="text-xs text-sky-100">Data Bicara, Guru Berkarya &bull; Media Edukasi 2D, 3D &amp; LAPAS</p>
+                </div>
+            </div>
+
+            <!-- Navigasi Tab -->
+            <nav class="flex flex-wrap items-center gap-1.5 bg-black/15 p-1 rounded-xl">
+                <button onclick="switchTab('gallery')" id="tab-gallery" class="nav-btn active bg-white text-sky-800 px-3 py-2 rounded-lg text-xs sm:text-sm font-bold shadow transition flex items-center gap-1.5">
+                    <i class="fas fa-images"></i> <span>Galeri</span>
+                </button>
+                <button onclick="switchTab('school')" id="tab-school" class="nav-btn text-white hover:bg-white/15 px-3 py-2 rounded-lg text-xs sm:text-sm font-semibold transition flex items-center gap-1.5">
+                    <i class="fas fa-school"></i> <span>SMAN 7 &amp; LAPAS</span>
+                </button>
+                <button onclick="switchTab('studio3d')" id="tab-studio3d" class="nav-btn text-white hover:bg-white/15 px-3 py-2 rounded-lg text-xs sm:text-sm font-semibold transition flex items-center gap-1.5">
+                    <i class="fas fa-cube"></i> <span>3D &amp; Bergerak</span>
+                </button>
+                <button onclick="switchTab('excel')" id="tab-excel" class="nav-btn text-white hover:bg-white/15 px-3 py-2 rounded-lg text-xs sm:text-sm font-semibold transition flex items-center gap-1.5">
+                    <i class="fas fa-file-excel"></i> <span>Excel ke Grafik</span>
+                </button>
+                <button onclick="switchTab('sheets')" id="tab-sheets" class="nav-btn text-white hover:bg-white/15 px-3 py-2 rounded-lg text-xs sm:text-sm font-semibold transition flex items-center gap-1.5">
+                    <i class="fas fa-database"></i> <span>Google Sheets</span>
+                </button>
+            </nav>
+
+            <!-- Tombol Aksi Kanan (Upload & Login Guru) -->
+            <div class="flex items-center gap-2">
+                <button onclick="openUploadModal()" class="bg-amber-400 hover:bg-amber-300 text-slate-900 font-bold px-3.5 py-2 rounded-xl shadow-md transition transform hover:scale-105 flex items-center gap-1.5 text-xs sm:text-sm">
+                    <i class="fas fa-cloud-upload-alt"></i>
+                    <span>Upload</span>
+                </button>
+                <button id="btn-teacher-auth" onclick="handleTeacherAuthClick()" class="bg-white/20 hover:bg-white/30 text-white border border-white/30 font-bold px-3.5 py-2 rounded-xl shadow-sm transition flex items-center gap-1.5 text-xs sm:text-sm">
+                    <i id="teacher-auth-icon" class="fas fa-chalkboard-teacher"></i>
+                    <span id="teacher-auth-text">Login Guru</span>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Content -->
+    <main class="flex-grow max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-7">
+
+        <!-- Banner Status Login Guru -->
+        <div id="teacher-mode-banner" class="hidden mb-6 bg-amber-50 border-l-4 border-amber-500 p-4 rounded-r-xl shadow-sm flex flex-wrap items-center justify-between gap-3">
+            <div class="flex items-center gap-3">
+                <div class="w-10 h-10 rounded-full bg-amber-500 text-white flex items-center justify-center font-bold">
+                    <i class="fas fa-user-shield"></i>
+                </div>
+                <div>
+                    <h4 class="font-bold text-amber-900 text-sm">Mode Guru Aktif (Admin Sekolah)</h4>
+                    <p class="text-xs text-amber-800">Anda memiliki akses penuh untuk mengisi infografis <strong>SMAN 7 Pinrang &amp; LAPAS (WARANI)</strong> serta menghapus karya di galeri.</p>
+                </div>
+            </div>
+            <button onclick="logoutTeacher()" class="text-xs font-bold bg-amber-200 hover:bg-amber-300 text-amber-900 px-3 py-1.5 rounded-lg transition">
+                <i class="fas fa-sign-out-alt mr-1"></i> Keluar Mode Guru
+            </button>
+        </div>
+
+        <!-- ==================== TAB 1: GALERI INFOGRAFIS ==================== -->
+        <section id="section-gallery" class="tab-section space-y-6">
+            <!-- Hero Banner -->
+            <div class="bg-gradient-to-br from-sky-600 via-teal-600 to-emerald-600 rounded-3xl p-6 md:p-8 text-white shadow-xl relative overflow-hidden">
+                <div class="relative z-10 max-w-2xl">
+                    <span class="inline-block bg-white/20 text-xs font-bold uppercase tracking-wider px-3 py-1 rounded-full mb-3">
+                        Portal Belajar Visual &bull; SMAN 7 Pinrang
+                    </span>
+                    <h2 class="text-2xl md:text-4xl font-extrabold leading-tight mb-3">
+                        Jelajahi Materi Pelajaran &amp; Karya Kreatif Sekolah
+                    </h2>
+                    <p class="text-sky-100 text-sm md:text-base mb-5">
+                        Setiap infografis dilengkapi penjelasan singkat dan rujukan sumber asli/faktual agar siswa belajar dari data yang sahih dan terpercaya.
+                    </p>
+                    <div class="flex flex-wrap gap-3">
+                        <button onclick="switchTab('school')" class="bg-amber-400 text-slate-900 hover:bg-amber-300 font-bold px-5 py-2.5 rounded-xl shadow transition flex items-center gap-2 text-sm">
+                            <i class="fas fa-school text-sky-800"></i> Infografis SMAN 7 &amp; LAPAS
+                        </button>
+                        <button onclick="switchTab('studio3d')" class="bg-white text-sky-800 hover:bg-sky-50 font-bold px-5 py-2.5 rounded-xl shadow transition flex items-center gap-2 text-sm">
+                            <i class="fas fa-cube text-teal-600"></i> Buka Model 3D
+                        </button>
+                        <button onclick="syncFromGoogleSheets()" class="bg-sky-900/50 hover:bg-sky-900/70 border border-white/30 text-white font-semibold px-4 py-2.5 rounded-xl transition flex items-center gap-2 text-sm">
+                            <i class="fas fa-sync-alt" id="sync-icon"></i> Sinkronkan Database
+                        </button>
+                    </div>
+                </div>
+                <i class="fas fa-atom text-9xl text-white/10 absolute -right-4 -bottom-6 rotate-12"></i>
+                <i class="fas fa-chart-pie text-8xl text-white/10 absolute right-44 top-4 -rotate-12 hidden md:block"></i>
+            </div>
+
+            <!-- Navigasi Per Mata Pelajaran & Lainnya -->
+            <div class="glass-card p-5 rounded-2xl shadow-sm space-y-4">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <h3 class="font-extrabold text-slate-800 text-base flex items-center gap-2">
+                        <i class="fas fa-book-open text-sky-600"></i> Pilih Kategori Mata Pelajaran &amp; Lainnya
+                    </h3>
+                    <span class="text-xs text-slate-500">Klik kategori untuk menyaring infografis secara cepat</span>
+                </div>
+
+                <!-- Grid Kartu Rumpun Pelajaran + Lainnya -->
+                <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
+                    <button onclick="selectSubjectGroup('all')" id="subj-btn-all" class="subject-card subject-card-active text-left p-3.5 rounded-xl border-2 border-slate-200 bg-white hover:border-sky-400 transition">
+                        <div class="w-9 h-9 rounded-lg bg-slate-100 text-slate-700 flex items-center justify-center mb-2">
+                            <i class="fas fa-layer-group"></i>
+                        </div>
+                        <div class="font-bold text-sm text-slate-800">Semua Karya</div>
+                        <div class="text-[11px] text-slate-500">Seluruh galeri</div>
+                    </button>
+
+                    <button onclick="selectSubjectGroup('SAINS')" id="subj-btn-SAINS" class="subject-card text-left p-3.5 rounded-xl border-2 border-slate-200 bg-white hover:border-emerald-400 transition">
+                        <div class="w-9 h-9 rounded-lg bg-emerald-100 text-emerald-700 flex items-center justify-center mb-2">
+                            <i class="fas fa-flask"></i>
+                        </div>
+                        <div class="font-bold text-sm text-slate-800">SAINS (IPA)</div>
+                        <div class="text-[11px] text-slate-500">Biologi, Kimia, Fisika, Geo</div>
+                    </button>
+
+                    <button onclick="selectSubjectGroup('Matematika')" id="subj-btn-Matematika" class="subject-card text-left p-3.5 rounded-xl border-2 border-slate-200 bg-white hover:border-indigo-400 transition">
+                        <div class="w-9 h-9 rounded-lg bg-indigo-100 text-indigo-700 flex items-center justify-center mb-2">
+                            <i class="fas fa-square-root-alt"></i>
+                        </div>
+                        <div class="font-bold text-sm text-slate-800">Matematika</div>
+                        <div class="text-[11px] text-slate-500">Geometri, Aljabar, Fungsi</div>
+                    </button>
+
+                    <button onclick="selectSubjectGroup('IPS & Sejarah')" id="subj-btn-IPS & Sejarah" class="subject-card text-left p-3.5 rounded-xl border-2 border-slate-200 bg-white hover:border-amber-400 transition">
+                        <div class="w-9 h-9 rounded-lg bg-amber-100 text-amber-700 flex items-center justify-center mb-2">
+                            <i class="fas fa-landmark"></i>
+                        </div>
+                        <div class="font-bold text-sm text-slate-800">IPS &amp; Sejarah</div>
+                        <div class="text-[11px] text-slate-500">Sejarah, Ekonomi, Sosiologi</div>
+                    </button>
+
+                    <button onclick="selectSubjectGroup('Bahasa & Seni')" id="subj-btn-Bahasa & Seni" class="subject-card text-left p-3.5 rounded-xl border-2 border-slate-200 bg-white hover:border-rose-400 transition">
+                        <div class="w-9 h-9 rounded-lg bg-rose-100 text-rose-700 flex items-center justify-center mb-2">
+                            <i class="fas fa-palette"></i>
+                        </div>
+                        <div class="font-bold text-sm text-slate-800">Bahasa &amp; Seni</div>
+                        <div class="text-[11px] text-slate-500">Literasi, Bahasa &amp; Budaya</div>
+                    </button>
+
+                    <button onclick="selectSubjectGroup('Lainnya')" id="subj-btn-Lainnya" class="subject-card text-left p-3.5 rounded-xl border-2 border-slate-200 bg-white hover:border-teal-400 transition">
+                        <div class="w-9 h-9 rounded-lg bg-teal-100 text-teal-700 flex items-center justify-center mb-2">
+                            <i class="fas fa-folder-plus"></i>
+                        </div>
+                        <div class="font-bold text-sm text-slate-800">Lainnya</div>
+                        <div class="text-[11px] text-slate-500">Non-Pelajaran, Kegiatan &amp; Umum</div>
+                    </button>
+                </div>
+
+                <!-- Sub-Filter Khusus Rumpun SAINS -->
+                <div id="sains-subfilter-bar" class="hidden bg-emerald-50/90 border border-emerald-200 p-3 rounded-xl flex flex-wrap items-center gap-2">
+                    <span class="text-xs font-extrabold text-emerald-800 mr-1"><i class="fas fa-microscope mr-1"></i> Cabang SAINS:</span>
+                    <button onclick="selectSainsBranch('all')" id="branch-all" class="branch-btn bg-emerald-600 text-white px-3 py-1 rounded-lg text-xs font-bold transition">Semua SAINS</button>
+                    <button onclick="selectSainsBranch('Biologi')" id="branch-Biologi" class="branch-btn bg-white text-emerald-800 border border-emerald-300 hover:bg-emerald-100 px-3 py-1 rounded-lg text-xs font-semibold transition">🧬 Biologi</button>
+                    <button onclick="selectSainsBranch('Kimia')" id="branch-Kimia" class="branch-btn bg-white text-emerald-800 border border-emerald-300 hover:bg-emerald-100 px-3 py-1 rounded-lg text-xs font-semibold transition">⚗️ Kimia</button>
+                    <button onclick="selectSainsBranch('Fisika')" id="branch-Fisika" class="branch-btn bg-white text-emerald-800 border border-emerald-300 hover:bg-emerald-100 px-3 py-1 rounded-lg text-xs font-semibold transition">⚛️ Fisika &amp; Astronomi</button>
+                    <button onclick="selectSainsBranch('Geografi')" id="branch-Geografi" class="branch-btn bg-white text-emerald-800 border border-emerald-300 hover:bg-emerald-100 px-3 py-1 rounded-lg text-xs font-semibold transition">🌍 Geografi</button>
+                </div>
+
+                <!-- Filter Format Media & Pencarian -->
+                <div class="pt-2 border-t border-slate-200/80 flex flex-wrap items-center justify-between gap-3">
+                    <div class="flex flex-wrap items-center gap-1.5">
+                        <span class="text-xs font-bold text-slate-500 mr-1">Format:</span>
+                        <button onclick="filterFormat('all')" id="fmt-all" class="fmt-btn bg-sky-600 text-white px-3 py-1.5 rounded-lg text-xs font-bold transition">Semua Format</button>
+                        <button onclick="filterFormat('2D')" id="fmt-2D" class="fmt-btn bg-slate-100 text-slate-700 hover:bg-sky-100 px-3 py-1.5 rounded-lg text-xs font-semibold transition">Infografis 2D</button>
+                        <button onclick="filterFormat('Bergerak')" id="fmt-Bergerak" class="fmt-btn bg-slate-100 text-slate-700 hover:bg-sky-100 px-3 py-1.5 rounded-lg text-xs font-semibold transition">Bergerak (GIF/Animasi)</button>
+                        <button onclick="filterFormat('3D')" id="fmt-3D" class="fmt-btn bg-slate-100 text-slate-700 hover:bg-sky-100 px-3 py-1.5 rounded-lg text-xs font-semibold transition">Model 3D</button>
+                    </div>
+                    <div class="relative w-full sm:w-64">
+                        <i class="fas fa-search absolute left-3.5 top-2.5 text-slate-400 text-sm"></i>
+                        <input type="text" id="search-input" onkeyup="renderGallery()" placeholder="Cari materi, sumber, atau judul..." class="w-full pl-9 pr-4 py-1.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-sky-500 text-sm">
+                    </div>
+                </div>
+            </div>
+
+            <!-- Grid Galeri Infografis -->
+            <div id="gallery-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+                <!-- Kartu infografis dimuat otomatis oleh JavaScript -->
+            </div>
+        </section>
+
+        <!-- ==================== TAB 2: SMAN 7 PINRANG & LAPAS (WARANI) ==================== -->
+        <section id="section-school" class="tab-section hidden space-y-6">
+            <div class="bg-gradient-to-r from-sky-800 via-teal-700 to-emerald-700 rounded-3xl p-6 md:p-8 text-white shadow-xl flex flex-wrap items-center justify-between gap-4">
+                <div>
+                    <div class="flex flex-wrap items-center gap-2 mb-2">
+                        <span class="bg-amber-400 text-slate-900 text-xs font-extrabold px-3 py-1 rounded-full">PROFIL SEKOLAH</span>
+                        <span class="bg-emerald-400/25 border border-emerald-300/40 text-emerald-100 text-xs font-bold px-3 py-1 rounded-full">GERAKAN LAPAS &bull; WARANI</span>
+                    </div>
+                    <h2 class="text-2xl md:text-3xl font-extrabold">SMAN 7 Pinrang &amp; LAPAS (Lapor Sampah WARANI)</h2>
+                    <p class="text-sky-100 text-sm mt-1">Pusat infografis resmi identitas sekolah, lingkungan hijau, dan pelaporan kebersihan sekolah bersama Organisasi WARANI.</p>
+                </div>
+                <div class="flex items-center gap-2">
+                    <span id="school-lock-badge" class="bg-rose-500/90 text-white text-xs font-bold px-3.5 py-2 rounded-xl flex items-center gap-1.5 shadow">
+                        <i class="fas fa-lock"></i> Pengisian Terkunci (Khusus Guru)
+                    </span>
+                </div>
+            </div>
+
+            <!-- Dua Poster Infografis Utama -->
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                <!-- Poster 1: Infografis SMAN 7 Pinrang -->
+                <div class="glass-card rounded-3xl shadow-md overflow-hidden flex flex-col">
+                    <div id="poster-sman7" class="bg-gradient-to-br from-sky-50 via-white to-teal-50 p-6 flex-grow border-b border-slate-200">
+                        <div class="flex items-center justify-between border-b-2 border-sky-600 pb-3 mb-4">
+                            <div class="flex items-center gap-3">
+                                <div class="w-12 h-12 rounded-2xl bg-sky-700 text-white flex items-center justify-center text-xl font-extrabold shadow">
+                                    <i class="fas fa-graduation-cap"></i>
+                                </div>
+                                <div>
+                                    <span class="text-[11px] font-bold uppercase tracking-wider text-sky-700">Infografis Resmi Sekolah</span>
+                                    <h3 id="disp-sman7-title" class="text-xl font-extrabold text-slate-900">UPT SMAN 7 PINRANG</h3>
+                                </div>
+                            </div>
+                            <span class="bg-sky-100 text-sky-800 text-xs font-bold px-3 py-1 rounded-full">Sulawesi Selatan</span>
+                        </div>
+
+                        <div id="disp-sman7-img-wrap" class="hidden mb-4 rounded-2xl overflow-hidden border border-sky-200 shadow-sm max-h-48">
+                            <img id="disp-sman7-img" src="" alt="Foto SMAN 7 Pinrang" class="w-full h-48 object-cover">
+                        </div>
+
+                        <p id="disp-sman7-desc" class="text-sm text-slate-700 leading-relaxed mb-4">
+                            Mewujudkan peserta didik yang berakhlak mulia, unggul dalam literasi sains &amp; teknologi, berbudaya lingkungan hijau (Adiwiyata), serta berdaya saing global.
+                        </p>
+
+                        <div class="grid grid-cols-3 gap-3 mb-4">
+                            <div class="bg-white p-3 rounded-2xl border border-sky-200 text-center shadow-sm">
+                                <div class="text-sky-600 text-lg mb-0.5"><i class="fas fa-users"></i></div>
+                                <div id="disp-sman7-stat1-val" class="text-lg font-extrabold text-slate-800">850+</div>
+                                <div id="disp-sman7-stat1-lbl" class="text-[11px] font-semibold text-slate-500">Peserta Didik</div>
+                            </div>
+                            <div class="bg-white p-3 rounded-2xl border border-teal-200 text-center shadow-sm">
+                                <div class="text-teal-600 text-lg mb-0.5"><i class="fas fa-chalkboard-teacher"></i></div>
+                                <div id="disp-sman7-stat2-val" class="text-lg font-extrabold text-slate-800">65+</div>
+                                <div id="disp-sman7-stat2-lbl" class="text-[11px] font-semibold text-slate-500">Guru &amp; Tendik</div>
+                            </div>
+                            <div class="bg-white p-3 rounded-2xl border border-emerald-200 text-center shadow-sm">
+                                <div class="text-emerald-600 text-lg mb-0.5"><i class="fas fa-award"></i></div>
+                                <div id="disp-sman7-stat3-val" class="text-lg font-extrabold text-slate-800">Akreditasi A</div>
+                                <div id="disp-sman7-stat3-lbl" class="text-[11px] font-semibold text-slate-500">Mutu Pendidikan</div>
+                            </div>
+                        </div>
+
+                        <div class="bg-sky-700 text-white p-3.5 rounded-2xl text-xs space-y-1">
+                            <div class="flex items-center justify-between">
+                                <span><i class="fas fa-map-marker-alt text-amber-300 mr-1.5"></i> Kabupaten Pinrang, Sulawesi Selatan</span>
+                                <span class="font-bold text-amber-300">#SMAN7PinrangBerkarya</span>
+                            </div>
+                            <div class="text-[11px] text-sky-200 pt-1 border-t border-sky-600/60">
+                                <i class="fas fa-check-circle text-emerald-300 mr-1"></i> Sumber Resmi: <span id="disp-sman7-source">Data Pokok Pendidikan (Dapodik) &amp; Profil Resmi UPT SMAN 7 Pinrang</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="p-4 bg-white flex items-center justify-between gap-2">
+                        <span class="text-xs text-slate-500"><i class="fas fa-info-circle text-sky-600 mr-1"></i> Terverifikasi Guru Admin</span>
+                        <button onclick="downloadElementAsPNG('poster-sman7', 'Infografis-SMAN-7-Pinrang')" class="bg-sky-600 hover:bg-sky-700 text-white font-bold px-4 py-2 rounded-xl text-xs flex items-center gap-1.5 transition shadow-sm">
+                            <i class="fas fa-download"></i> Unduh Poster (PNG)
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Poster 2: Infografis LAPAS (Lapor Sampah - Organisasi WARANI) -->
+                <div class="glass-card rounded-3xl shadow-md overflow-hidden flex flex-col">
+                    <div id="poster-lapas" class="bg-gradient-to-br from-emerald-50 via-white to-amber-50 p-6 flex-grow border-b border-slate-200">
+                        <div class="flex items-center justify-between border-b-2 border-emerald-600 pb-3 mb-4">
+                            <div class="flex items-center gap-3">
+                                <div class="w-12 h-12 rounded-2xl bg-emerald-600 text-white flex items-center justify-center text-xl font-extrabold shadow">
+                                    <i class="fas fa-recycle"></i>
+                                </div>
+                                <div>
+                                    <span class="text-[11px] font-bold uppercase tracking-wider text-emerald-700">Diwadahi oleh Organisasi WARANI</span>
+                                    <h3 id="disp-lapas-title" class="text-xl font-extrabold text-slate-900">LAPAS (LAPOR SAMPAH)</h3>
+                                </div>
+                            </div>
+                            <span class="bg-emerald-100 text-emerald-800 text-xs font-bold px-3 py-1 rounded-full">Eco-School</span>
+                        </div>
+
+                        <div id="disp-lapas-img-wrap" class="hidden mb-4 rounded-2xl overflow-hidden border border-emerald-200 shadow-sm max-h-48">
+                            <img id="disp-lapas-img" src="" alt="Dokumentasi LAPAS WARANI" class="w-full h-48 object-cover">
+                        </div>
+
+                        <p id="disp-lapas-desc" class="text-sm text-slate-700 leading-relaxed mb-4">
+                            Gerakan pelaporan titik sampah dan pengelolaan kebersihan lingkungan SMAN 7 Pinrang secara cepat, partisipatif, dan terukur yang dikelola bersama kader <strong>Organisasi WARANI</strong>.
+                        </p>
+
+                        <div class="grid grid-cols-3 gap-2.5 mb-4">
+                            <div class="bg-white p-3 rounded-2xl border border-emerald-200 text-center shadow-sm">
+                                <span class="inline-block bg-emerald-600 text-white text-[10px] font-bold px-2 py-0.5 rounded-full mb-1">1. TEMUKAN</span>
+                                <p class="text-[11px] text-slate-600 font-medium">Pantau titik sampah di area kelas &amp; taman</p>
+                            </div>
+                            <div class="bg-white p-3 rounded-2xl border border-amber-200 text-center shadow-sm">
+                                <span class="inline-block bg-amber-500 text-slate-900 text-[10px] font-bold px-2 py-0.5 rounded-full mb-1">2. LAPORKAN</span>
+                                <p class="text-[11px] text-slate-600 font-medium">Kirim foto &amp; lokasi ke posko WARANI</p>
+                            </div>
+                            <div class="bg-white p-3 rounded-2xl border border-sky-200 text-center shadow-sm">
+                                <span class="inline-block bg-sky-600 text-white text-[10px] font-bold px-2 py-0.5 rounded-full mb-1">3. PILAH &amp; KELOLA</span>
+                                <p class="text-[11px] text-slate-600 font-medium">Pemilahan organik, anorganik &amp; daur ulang</p>
+                            </div>
+                        </div>
+
+                        <div class="bg-emerald-700 text-white p-3.5 rounded-2xl text-xs space-y-1">
+                            <div class="flex flex-wrap items-center justify-between gap-2">
+                                <span><i class="fas fa-leaf text-amber-300 mr-1.5"></i> Status Kebersihan: <strong id="disp-lapas-status">Zona Hijau Aktif (94% Tertangani)</strong></span>
+                                <span class="font-bold text-amber-300">#WARANIPeduli</span>
+                            </div>
+                            <div class="text-[11px] text-emerald-200 pt-1 border-t border-emerald-600/60">
+                                <i class="fas fa-check-circle text-amber-300 mr-1"></i> Sumber Data: <span id="disp-lapas-source">Logbook Harian Kader Lingkungan Organisasi WARANI SMAN 7 Pinrang</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="p-4 bg-white flex items-center justify-between gap-2">
+                        <span class="text-xs text-slate-500"><i class="fas fa-shield-alt text-emerald-600 mr-1"></i> Dikelola Guru Pembina &amp; WARANI</span>
+                        <button onclick="downloadElementAsPNG('poster-lapas', 'Infografis-LAPAS-WARANI')" class="bg-emerald-600 hover:bg-emerald-700 text-white font-bold px-4 py-2 rounded-xl text-xs flex items-center gap-1.5 transition shadow-sm">
+                            <i class="fas fa-download"></i> Unduh Poster (PNG)
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Panel Editor Khusus Guru -->
+            <div class="glass-card p-6 rounded-3xl shadow-md border-2 border-slate-200">
+                <div id="school-editor-locked" class="text-center py-8 space-y-3">
+                    <div class="w-16 h-16 rounded-2xl bg-rose-100 text-rose-600 flex items-center justify-center text-2xl mx-auto shadow-inner">
+                        <i class="fas fa-lock"></i>
+                    </div>
+                    <h3 class="text-lg font-extrabold text-slate-800">Formulir Pengisian Infografis Terkunci</h3>
+                    <p class="text-sm text-slate-600 max-w-md mx-auto">
+                        Infografis <strong>SMAN 7 Pinrang</strong> dan <strong>LAPAS (Organisasi WARANI)</strong> hanya dapat diisi atau diperbarui oleh Guru melalui laman Login Guru.
+                    </p>
+                    <button onclick="openTeacherLoginModal()" class="bg-sky-600 hover:bg-sky-700 text-white font-bold px-6 py-2.5 rounded-xl shadow transition inline-flex items-center gap-2 text-sm">
+                        <i class="fas fa-key"></i> Buka Laman Login Guru
+                    </button>
+                </div>
+
+                <div id="school-editor-unlocked" class="hidden space-y-5">
+                    <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 pb-3">
+                        <div>
+                            <span class="bg-emerald-100 text-emerald-800 text-xs font-extrabold px-2.5 py-1 rounded-full">AKSES GURU TERVERIFIKASI</span>
+                            <h3 class="text-lg font-extrabold text-slate-800 mt-1">Isi &amp; Perbarui Infografis SMAN 7 Pinrang &amp; LAPAS (WARANI)</h3>
+                        </div>
+                        <button onclick="publishSchoolPosterToGallery()" class="bg-amber-400 hover:bg-amber-300 text-slate-900 font-bold px-4 py-2 rounded-xl text-xs shadow flex items-center gap-1.5 transition">
+                            <i class="fas fa-share-square"></i> Publikasikan ke Galeri Utama
+                        </button>
+                    </div>
+
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                        <div class="bg-sky-50/70 p-4 rounded-2xl border border-sky-200 space-y-3">
+                            <h4 class="font-bold text-sky-900 text-sm flex items-center gap-2">
+                                <i class="fas fa-school text-sky-600"></i> Data Infografis SMAN 7 Pinrang
+                            </h4>
+                            <div>
+                                <label class="block text-xs font-bold text-slate-700 mb-1">Judul Utama Sekolah</label>
+                                <input type="text" id="input-sman7-title" value="UPT SMAN 7 PINRANG" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-bold text-slate-700 mb-1">Penjelasan Singkat / Visi &amp; Informasi Terbaru</label>
+                                <textarea id="input-sman7-desc" rows="3" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm">Mewujudkan peserta didik yang berakhlak mulia, unggul dalam literasi sains &amp; teknologi, berbudaya lingkungan hijau (Adiwiyata), serta berdaya saing global.</textarea>
+                            </div>
+                            <div>
+                                <label class="block text-xs font-bold text-slate-700 mb-1">Sumber Data Resmi Sekolah</label>
+                                <input type="text" id="input-sman7-source" value="Data Pokok Pendidikan (Dapodik) & Profil Resmi UPT SMAN 7 Pinrang" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs">
+                            </div>
+                            <div class="grid grid-cols-3 gap-2">
+                                <div>
+                                    <label class="block text-[11px] font-bold text-slate-600">Jml Siswa</label>
+                                    <input type="text" id="input-sman7-stat1" value="850+" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs font-bold">
+                                </div>
+                                <div>
+                                    <label class="block text-[11px] font-bold text-slate-600">Guru &amp; Tendik</label>
+                                    <input type="text" id="input-sman7-stat2" value="65+" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs font-bold">
+                                </div>
+                                <div>
+                                    <label class="block text-[11px] font-bold text-slate-600">Akreditasi</label>
+                                    <input type="text" id="input-sman7-stat3" value="Akreditasi A" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs font-bold">
+                                </div>
+                            </div>
+                            <div>
+                                <label class="block text-xs font-bold text-slate-700 mb-1">Unggah Foto / Poster Sekolah (Opsional)</label>
+                                <input type="file" id="input-sman7-file" accept="image/*" class="w-full text-xs text-slate-600 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:font-bold file:bg-sky-600 file:text-white hover:file:bg-sky-700">
+                            </div>
+                        </div>
+
+                        <div class="bg-emerald-50/70 p-4 rounded-2xl border border-emerald-200 space-y-3">
+                            <h4 class="font-bold text-emerald-900 text-sm flex items-center gap-2">
+                                <i class="fas fa-recycle text-emerald-600"></i> Data Infografis LAPAS (Organisasi WARANI)
+                            </h4>
+                            <div>
+                                <label class="block text-xs font-bold text-slate-700 mb-1">Judul Program LAPAS</label>
+                                <input type="text" id="input-lapas-title" value="LAPAS (LAPOR SAMPAH)" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-bold text-slate-700 mb-1">Penjelasan Singkat &amp; Edukasi WARANI</label>
+                                <textarea id="input-lapas-desc" rows="3" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm">Gerakan pelaporan titik sampah dan pengelolaan kebersihan lingkungan SMAN 7 Pinrang secara cepat, partisipatif, dan terukur yang dikelola bersama kader Organisasi WARANI.</textarea>
+                            </div>
+                            <div>
+                                <label class="block text-xs font-bold text-slate-700 mb-1">Sumber Data / Logbook LAPAS</label>
+                                <input type="text" id="input-lapas-source" value="Logbook Harian Kader Lingkungan Organisasi WARANI SMAN 7 Pinrang" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-bold text-slate-700 mb-1">Rekap Status Kebersihan / Laporan Terkini</label>
+                                <input type="text" id="input-lapas-status" value="Zona Hijau Aktif (94% Tertangani)" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm font-semibold">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-bold text-slate-700 mb-1">Unggah Foto Kegiatan / Infografis LAPAS (Opsional)</label>
+                                <input type="file" id="input-lapas-file" accept="image/*" class="w-full text-xs text-slate-600 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:font-bold file:bg-emerald-600 file:text-white hover:file:bg-emerald-700">
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="flex justify-end">
+                        <button onclick="saveSchoolAndLapasData()" class="bg-gradient-to-r from-sky-600 to-emerald-600 hover:from-sky-700 hover:to-emerald-700 text-white font-bold px-6 py-2.5 rounded-xl shadow-md transition flex items-center gap-2 text-sm">
+                            <i class="fas fa-save"></i> Simpan &amp; Perbarui Infografis
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ==================== TAB 3: STUDIO INFOGRAFIS 3D & BERGERAK ==================== -->
+        <section id="section-studio3d" class="tab-section hidden space-y-8">
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+                <!-- Panel Kiri: Visualisasi 3D Interaktif -->
+                <div class="lg:col-span-7 glass-card rounded-3xl p-6 shadow-md flex flex-col">
+                    <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+                        <div>
+                            <span class="bg-teal-100 text-teal-800 text-xs font-bold px-2.5 py-1 rounded-full">INTERAKTIF 3D &bull; GLTF/GLB</span>
+                            <h3 class="text-xl font-extrabold text-slate-800 mt-1">Model Visualisasi 3D Pembelajaran</h3>
+                        </div>
+                        <select id="model3d-selector" onchange="change3DModel(this.value)" class="bg-slate-100 border border-slate-300 rounded-xl px-3 py-2 text-xs sm:text-sm font-bold text-slate-700 focus:ring-2 focus:ring-sky-500 max-w-xs">
+                            <optgroup label="SAINS - Fisika &amp; Astronomi">
+                                <option value="solar">🪐 Sistem Tata Surya 3D</option>
+                                <option value="atom">⚛️ Struktur Atom 3D</option>
+                            </optgroup>
+                            <optgroup label="SAINS - Kimia">
+                                <option value="periodic">🧪 Sistem Periodik Unsur 3D</option>
+                            </optgroup>
+                            <optgroup label="SAINS - Biologi">
+                                <option value="organs">🫀 Organ Tubuh Manusia 3D</option>
+                                <option value="plantcell">🌿 Sel Tumbuhan 3D</option>
+                                <option value="animalcell">🧬 Sel Hewan 3D</option>
+                            </optgroup>
+                            <optgroup label="Matematika">
+                                <option value="circle">⭕ Lingkaran &amp; Bola Geometri 3D</option>
+                                <option value="inverse">📈 Grafik Fungsi Invers f⁻¹(x) 3D</option>
+                            </optgroup>
+                        </select>
+                    </div>
+
+                    <!-- Canvas Three.js -->
+                    <div class="relative w-full h-80 md:h-96 rounded-2xl overflow-hidden bg-slate-900 shadow-inner" id="canvas3d-container">
+                        <div id="info3d-overlay" class="absolute top-3 left-3 z-10 bg-black/70 backdrop-blur-md text-white p-3.5 rounded-xl max-w-xs border border-white/15 pointer-events-none">
+                            <h4 id="model3d-title" class="font-bold text-sm text-amber-300">Sistem Tata Surya 3D</h4>
+                            <p id="model3d-desc" class="text-xs text-slate-200 mt-1 leading-relaxed">Menampilkan Matahari sebagai pusat dan planet yang mengorbit sesuai lintasan elips.</p>
+                            <p id="model3d-source" class="text-[10px] text-emerald-300 mt-1.5 font-semibold"><i class="fas fa-book mr-1"></i> Sumber: NASA Solar System Exploration &amp; Buku Fisika SMA</p>
+                        </div>
+                        <div class="absolute bottom-3 right-3 z-10 bg-black/50 text-white/80 text-[11px] px-2.5 py-1 rounded-lg pointer-events-none">
+                            <i class="fas fa-hand-pointer mr-1"></i> Klik &amp; Geser untuk Memutar
+                        </div>
+                    </div>
+
+                    <!-- Kontrol Model 3D & Muat File 3D (.glb / .gltf) -->
+                    <div class="mt-4 flex flex-wrap items-center justify-between gap-2.5">
+                        <div class="flex flex-wrap items-center gap-2">
+                            <button onclick="toggle3DRotation()" class="bg-slate-200 hover:bg-slate-300 text-slate-800 px-3 py-2 rounded-xl text-xs font-bold transition">
+                                <i class="fas fa-play-circle mr-1"></i> Jeda / Putar
+                            </button>
+                            <button onclick="reset3DCamera()" class="bg-slate-200 hover:bg-slate-300 text-slate-800 px-3 py-2 rounded-xl text-xs font-bold transition">
+                                <i class="fas fa-compress-arrows-alt mr-1"></i> Reset
+                            </button>
+                            <!-- Tombol Muat File 3D (.glb / .gltf) -->
+                            <label title="Unggah file objek 3D berformat .glb atau .gltf" class="bg-indigo-600 hover:bg-indigo-700 text-white px-3.5 py-2 rounded-xl text-xs font-bold shadow transition cursor-pointer flex items-center gap-1.5">
+                                <i class="fas fa-file-import"></i> Muat File 3D (.glb)
+                                <input type="file" id="upload-3d-file" accept=".glb,.gltf" class="hidden" onchange="loadExternal3DModel(event)">
+                            </label>
+                        </div>
+                        <div class="flex items-center gap-2">
+                            <button onclick="save3DToGallery()" class="bg-teal-600 hover:bg-teal-700 text-white px-3.5 py-2 rounded-xl text-xs font-bold shadow transition">
+                                <i class="fas fa-plus-circle mr-1"></i> Simpan ke Galeri
+                            </button>
+                            <button onclick="download3DCanvas()" class="bg-sky-600 hover:bg-sky-700 text-white px-3.5 py-2 rounded-xl text-xs font-bold shadow transition">
+                                <i class="fas fa-download mr-1"></i> Unduh PNG
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Keterangan Input Sumber Jika Memuat File 3D Kustom -->
+                    <div id="custom-3d-source-bar" class="hidden mt-3 bg-indigo-50 border border-indigo-200 p-3 rounded-xl space-y-2">
+                        <div class="flex items-center justify-between">
+                            <span class="text-xs font-extrabold text-indigo-900"><i class="fas fa-cube mr-1"></i> Lengkapi Penjelasan &amp; Sumber Model 3D Kustom:</span>
+                            <span id="custom-3d-filename" class="text-[11px] font-mono bg-indigo-100 text-indigo-800 px-2 py-0.5 rounded">model.glb</span>
+                        </div>
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                            <input type="text" id="custom-3d-desc-input" oninput="updateCustom3DMetadata()" placeholder="Penjelasan singkat objek 3D ini..." class="px-3 py-1.5 rounded-lg border border-indigo-200 text-xs">
+                            <input type="text" id="custom-3d-source-input" oninput="updateCustom3DMetadata()" placeholder="Sumber asli (mis. Blender / NASA / Kemdikbud)..." class="px-3 py-1.5 rounded-lg border border-indigo-200 text-xs">
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Panel Kanan: Infografis Bergerak (Animasi Edukasi) -->
+                <div class="lg:col-span-5 glass-card rounded-3xl p-6 shadow-md flex flex-col justify-between">
+                    <div>
+                        <div class="flex items-center justify-between mb-3">
+                            <span class="bg-amber-100 text-amber-800 text-xs font-bold px-2.5 py-1 rounded-full">INFOGRAFIS BERGERAK</span>
+                            <span class="text-xs font-semibold text-slate-500">SAINS &bull; Geografi</span>
+                        </div>
+                        <h3 class="text-xl font-extrabold text-slate-800 mb-3">Siklus Air (Hidrologi) Interaktif</h3>
+
+                        <div id="animated-infographic-poster" class="bg-gradient-to-b from-sky-200 via-sky-100 to-emerald-100 rounded-2xl p-4 border border-sky-300 relative overflow-hidden">
+                            <svg viewBox="0 0 400 270" class="w-full h-auto">
+                                <circle cx="330" cy="45" r="24" fill="#facc15" class="anim-sun" />
+                                <g class="anim-float">
+                                    <path d="M90,65 Q105,40 130,50 Q150,35 170,55 Q190,60 180,80 L85,80 Q70,75 90,65 Z" fill="#ffffff" opacity="0.95"/>
+                                    <text x="132" y="69" font-size="10" font-weight="bold" fill="#0369a1" text-anchor="middle">2. KONDENSASI</text>
+                                </g>
+                                <line x1="105" y1="88" x2="100" y2="115" stroke="#0284c7" stroke-width="2.5" stroke-linecap="round" class="anim-rain-1"/>
+                                <line x1="130" y1="88" x2="125" y2="115" stroke="#0284c7" stroke-width="2.5" stroke-linecap="round" class="anim-rain-2"/>
+                                <line x1="155" y1="88" x2="150" y2="115" stroke="#0284c7" stroke-width="2.5" stroke-linecap="round" class="anim-rain-3"/>
+                                <rect x="42" y="116" width="96" height="18" rx="6" fill="#0284c7"/>
+                                <text x="90" y="128" font-size="9" font-weight="bold" fill="#ffffff" text-anchor="middle">3. PRESIPITASI (Hujan)</text>
+                                <polygon points="20,210 95,135 175,210" fill="#15803d"/>
+                                <polygon points="110,210 185,150 250,210" fill="#16a34a"/>
+                                <path d="M0,210 L400,210 L400,270 L0,270 Z" fill="#0369a1"/>
+                                <text x="290" y="242" font-size="11" font-weight="bold" fill="#e0f2fe" text-anchor="middle">LAUT &amp; DANAU</text>
+                                <path d="M265,195 Q255,165 265,135" fill="none" stroke="#f97316" stroke-width="3" class="anim-flow"/>
+                                <path d="M305,195 Q315,165 305,135" fill="none" stroke="#f97316" stroke-width="3" class="anim-flow"/>
+                                <rect x="235" y="112" width="102" height="18" rx="6" fill="#ea580c"/>
+                                <text x="286" y="124" font-size="9" font-weight="bold" fill="#ffffff" text-anchor="middle">1. EVAPORASI (Penguapan)</text>
+                                <rect x="25" y="226" width="135" height="20" rx="6" fill="#065f46"/>
+                                <text x="92" y="239" font-size="9" font-weight="bold" fill="#ecfdf5" text-anchor="middle">4. INFILTRASI (Penyerapan)</text>
+                            </svg>
+                            <div class="mt-2 pt-2 border-t border-sky-300/70 text-[11px] text-slate-700">
+                                <strong>Penjelasan:</strong> Perputaran air secara terus-menerus dari bumi ke atmosfer melalui penguapan, pembentukan awan, hujan, dan peresapan tanah.<br>
+                                <span class="text-sky-800 font-semibold"><i class="fas fa-book mr-1"></i> Sumber: USGS Water Science School &amp; BMKG</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="mt-4 flex items-center justify-between gap-2">
+                        <span class="text-xs text-slate-600"><i class="fas fa-sparkles text-amber-500"></i> Dilengkapi penjelasan &amp; sumber</span>
+                        <button onclick="downloadElementAsPNG('animated-infographic-poster', 'Infografis-Siklus-Air')" class="bg-amber-500 hover:bg-amber-600 text-slate-900 font-bold px-4 py-2 rounded-xl text-xs shadow transition">
+                            <i class="fas fa-download mr-1"></i> Unduh Poster (PNG)
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ==================== TAB 4: KONVERTER EXCEL KE INFOGRAFIS GRAFIK ==================== -->
+        <section id="section-excel" class="tab-section hidden space-y-6">
+            <div class="glass-card p-6 md:p-8 rounded-3xl shadow-md">
+                <div class="flex flex-wrap items-center justify-between gap-4 border-b border-slate-200 pb-5 mb-6">
+                    <div>
+                        <span class="bg-emerald-100 text-emerald-800 text-xs font-bold px-3 py-1 rounded-full">EXCEL KE DIAGRAM</span>
+                        <h2 class="text-2xl font-extrabold text-slate-800 mt-1">Ubah File Excel Menjadi Infografis Grafik</h2>
+                        <p class="text-sm text-slate-600">Unggah file <strong>.xlsx, .xls, atau .csv</strong> beserta penjelasan singkat &amp; sumber datanya agar infografis grafik sahih dan terpercaya.</p>
+                    </div>
+                    <button onclick="downloadSampleExcel()" class="bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-300 font-bold px-4 py-2.5 rounded-xl text-xs sm:text-sm transition flex items-center gap-2">
+                        <i class="fas fa-file-download"></i> Unduh Contoh File Excel
+                    </button>
+                </div>
+
+                <div class="grid grid-cols-1 lg:grid-cols-12 gap-8">
+                    <!-- Kontrol Upload & Pengaturan -->
+                    <div class="lg:col-span-4 space-y-3.5">
+                        <div class="border-2 border-dashed border-sky-300 bg-sky-50/70 rounded-2xl p-5 text-center hover:border-sky-500 transition cursor-pointer" onclick="document.getElementById('excel-file-input').click()">
+                            <i class="fas fa-file-excel text-3xl text-emerald-600 mb-1.5"></i>
+                            <p class="font-bold text-slate-700 text-sm">Klik untuk Pilih File Excel / CSV</p>
+                            <p id="excel-uploaded-filename" class="text-xs text-slate-500 mt-1">Format: Kolom 1 = Label, Kolom 2 = Nilai Angka</p>
+                            <input type="file" id="excel-file-input" accept=".xlsx, .xls, .csv" class="hidden" onchange="handleExcelUpload(event)">
+                        </div>
+
+                        <div>
+                            <label class="block text-xs font-bold text-slate-700 mb-1">Judul Infografis Grafik</label>
+                            <input type="text" id="chart-title-input" value="Data Nilai & Literasi Siswa SMAN 7 Pinrang" oninput="updateChartConfig()" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm">
+                        </div>
+
+                        <div>
+                            <label class="block text-xs font-bold text-slate-700 mb-1">Penjelasan Singkat Grafik</label>
+                            <textarea id="chart-desc-input" rows="2" oninput="updateChartConfig()" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-xs">Perbandingan capaian rata-rata nilai literasi dan numerasi peserta didik pada lima mata pelajaran utama.</textarea>
+                        </div>
+
+                        <div>
+                            <label class="block text-xs font-bold text-slate-700 mb-1">Rujukan Sumber Data Asli</label>
+                            <input type="text" id="chart-source-input" value="Rekap Evaluasi Akademik Semester Ganjil SMAN 7 Pinrang" oninput="updateChartConfig()" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-xs">
+                        </div>
+
+                        <div>
+                            <label class="block text-xs font-bold text-slate-700 mb-1">Jenis Diagram</label>
+                            <div class="grid grid-cols-2 gap-2">
+                                <button onclick="setChartType('bar')" class="chart-type-btn bg-sky-600 text-white py-2 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5" data-type="bar">
+                                    <i class="fas fa-chart-bar"></i> Batang (Bar)
+                                </button>
+                                <button onclick="setChartType('pie')" class="chart-type-btn bg-slate-100 text-slate-700 py-2 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5" data-type="pie">
+                                    <i class="fas fa-chart-pie"></i> Lingkaran (Pie)
+                                </button>
+                                <button onclick="setChartType('doughnut')" class="chart-type-btn bg-slate-100 text-slate-700 py-2 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5" data-type="doughnut">
+                                    <i class="fas fa-circle-notch"></i> Donat
+                                </button>
+                                <button onclick="setChartType('line')" class="chart-type-btn bg-slate-100 text-slate-700 py-2 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5" data-type="line">
+                                    <i class="fas fa-chart-line"></i> Garis (Line)
+                                </button>
+                            </div>
+                        </div>
+
+                        <div class="pt-1 flex flex-col gap-2">
+                            <button onclick="downloadChartImage()" class="w-full bg-sky-600 hover:bg-sky-700 text-white font-bold py-2.5 rounded-xl shadow text-sm transition">
+                                <i class="fas fa-download mr-1.5"></i> Unduh Infografis Grafik (PNG)
+                            </button>
+                            <button onclick="saveChartToGallery()" class="w-full bg-teal-600 hover:bg-teal-700 text-white font-bold py-2.5 rounded-xl shadow text-sm transition">
+                                <i class="fas fa-images mr-1.5"></i> Masukkan ke Galeri (beserta Data Sumber)
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Area Pratinjau Infografis Grafik -->
+                    <div class="lg:col-span-8">
+                        <div id="excel-infographic-card" class="bg-gradient-to-br from-white to-sky-50 border border-sky-200 rounded-3xl p-6 shadow-inner">
+                            <div class="flex items-start justify-between gap-2 mb-3">
+                                <div>
+                                    <span class="text-[11px] font-bold uppercase tracking-wider text-teal-600">Infografis Statistik Terverifikasi</span>
+                                    <h3 id="rendered-chart-title" class="text-xl font-extrabold text-slate-800">Data Nilai &amp; Literasi Siswa SMAN 7 Pinrang</h3>
+                                    <p id="rendered-chart-desc" class="text-xs text-slate-600 mt-1">Perbandingan capaian rata-rata nilai literasi dan numerasi peserta didik pada lima mata pelajaran utama.</p>
+                                </div>
+                                <span class="bg-sky-100 text-sky-800 text-xs font-bold px-3 py-1 rounded-full shrink-0">EduGrafis Data</span>
+                            </div>
+                            <div class="relative h-72 md:h-80 w-full bg-white p-4 rounded-2xl border border-slate-100">
+                                <canvas id="excelChartCanvas"></canvas>
+                            </div>
+                            <div class="mt-3 pt-2 border-t border-sky-200/70 flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-600">
+                                <span><i class="fas fa-check-circle text-emerald-600 mr-1"></i> <strong>Sumber Data:</strong> <span id="rendered-chart-source">Rekap Evaluasi Akademik Semester Ganjil SMAN 7 Pinrang</span></span>
+                                <span class="text-slate-400">SMAN 7 Pinrang</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ==================== TAB 5: INTEGRASI GOOGLE SHEETS (APPS SCRIPT) ==================== -->
+        <section id="section-sheets" class="tab-section hidden space-y-6">
+            <div class="glass-card p-6 md:p-8 rounded-3xl shadow-md space-y-6">
+                <div class="border-b border-slate-200 pb-4">
+                    <span class="bg-green-100 text-green-800 text-xs font-bold px-3 py-1 rounded-full">DATABASE OTOMATIS</span>
+                    <h2 class="text-2xl font-extrabold text-slate-800 mt-1">Koneksi Google Sheets (Google Apps Script)</h2>
+                    <p class="text-sm text-slate-600">Menyimpan gambar infografis beserta <strong>Penjelasan Singkat</strong> dan <strong>Rujukan Sumber Asli</strong> secara otomatis ke spreadsheet.</p>
+                </div>
+
+                <div class="bg-sky-50 border border-sky-200 p-5 rounded-2xl space-y-3">
+                    <label class="block text-sm font-bold text-slate-800">URL Web App Google Apps Script Anda:</label>
+                    <div class="flex flex-col sm:flex-row gap-3">
+                        <input type="url" id="apps-script-url" placeholder="https://script.google.com/macros/s/AKfycbx.../exec" class="flex-grow px-4 py-2.5 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-sky-500">
+                        <button onclick="saveAppsScriptUrl()" class="bg-sky-600 hover:bg-sky-700 text-white font-bold px-5 py-2.5 rounded-xl text-sm shadow transition">
+                            <i class="fas fa-save mr-1"></i> Simpan &amp; Hubungkan
+                        </button>
+                    </div>
+                    <p id="connection-status" class="text-xs font-semibold text-slate-500">
+                        Status: <span class="text-amber-600">Menggunakan Penyimpanan Lokal Browser (Siap dihubungkan ke Google Sheets)</span>
+                    </p>
+                </div>
+
+                <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+                    <div class="lg:col-span-5 space-y-3 text-sm text-slate-700">
+                        <h3 class="font-bold text-base text-slate-900">Langkah Pemasangan di Google Sheets:</h3>
+                        <ol class="list-decimal list-inside space-y-2 text-xs sm:text-sm">
+                            <li>Buka <strong>Google Sheets</strong> baru, beri nama sheet pertama: <code class="bg-slate-200 px-1.5 py-0.5 rounded">DatabaseInfografis</code>.</li>
+                            <li>Klik menu <strong>Ekstensi (Extensions) &rarr; Apps Script</strong>.</li>
+                            <li>Hapus kode lama, lalu tempel kode <strong>Code.gs</strong> di samping (sudah mendukung kolom Penjelasan &amp; Sumber Asli).</li>
+                            <li>Klik <strong>Terapkan (Deploy) &rarr; Deployment Baru</strong>, pilih jenis <strong>Aplikasi Web (Web App)</strong>.</li>
+                            <li>Atur <em>Yang memiliki akses</em> menjadi <strong>Siapa saja (Anyone)</strong>, lalu salin URL Web App ke kolom di atas.</li>
+                        </ol>
+                    </div>
+
+                    <div class="lg:col-span-7">
+                        <div class="flex items-center justify-between bg-slate-800 text-slate-200 px-4 py-2 rounded-t-xl text-xs">
+                            <span class="font-mono font-bold">Code.gs (Google Apps Script)</span>
+                            <button onclick="copyAppsScriptCode()" class="bg-sky-600 hover:bg-sky-500 text-white px-3 py-1 rounded-lg font-bold transition">
+                                <i class="fas fa-copy mr-1"></i> Salin Kode
+                            </button>
+                        </div>
+                        <pre id="apps-script-code" class="bg-slate-900 text-emerald-300 p-4 rounded-b-xl text-xs overflow-x-auto font-mono leading-relaxed max-h-72">function doGet(e) {
+  var sheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName("DatabaseInfografis");
+  if (!sheet) {
+    sheet = SpreadsheetApp.getActiveSpreadsheet().insertSheet("DatabaseInfografis");
+    sheet.appendRow(["ID", "Judul", "Kategori", "Tipe", "Pembuat", "URLGambar", "Tanggal", "Penjelasan", "SumberAsli", "TautanSumber"]);
+  }
+  var data = sheet.getDataRange().getValues();
+  var result = [];
+  for (var i = 1; i &lt; data.length; i++) {
+    if (data[i][0]) {
+      result.push({
+        id: data[i][0],
+        title: data[i][1],
+        category: data[i][2],
+        type: data[i][3],
+        author: data[i][4],
+        image: data[i][5],
+        date: data[i][6],
+        description: data[i][7] || "",
+        sourceText: data[i][8] || "",
+        sourceUrl: data[i][9] || ""
+      });
+    }
+  }
+  return ContentService.createTextOutput(JSON.stringify(result))
+    .setMimeType(ContentService.MimeType.JSON);
+}
+
+function doPost(e) {
+  var sheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName("DatabaseInfografis");
+  if (!sheet) {
+    sheet = SpreadsheetApp.getActiveSpreadsheet().insertSheet("DatabaseInfografis");
+    sheet.appendRow(["ID", "Judul", "Kategori", "Tipe", "Pembuat", "URLGambar", "Tanggal", "Penjelasan", "SumberAsli", "TautanSumber"]);
+  }
+  var body = JSON.parse(e.postData.contents);
+  if (body.action === "delete") {
+    var rows = sheet.getDataRange().getValues();
+    for (var i = rows.length - 1; i &gt;= 1; i--) {
+      if (String(rows[i][0]) === String(body.id)) {
+        sheet.deleteRow(i + 1);
+      }
+    }
+    return ContentService.createTextOutput(JSON.stringify({ status: "deleted" }))
+      .setMimeType(ContentService.MimeType.JSON);
+  }
+  sheet.appendRow([
+    body.id || new Date().getTime(),
+    body.title,
+    body.category,
+    body.type,
+    body.author,
+    body.image,
+    new Date().toLocaleDateString("id-ID"),
+    body.description || "",
+    body.sourceText || "",
+    body.sourceUrl || ""
+  ]);
+  return ContentService.createTextOutput(JSON.stringify({ status: "success" }))
+    .setMimeType(ContentService.MimeType.JSON);
+}</pre>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- ==================== MODAL LOGIN GURU ==================== -->
+    <div id="teacher-login-modal" class="fixed inset-0 bg-slate-900/65 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4">
+        <div class="bg-white rounded-3xl max-w-sm w-full p-6 shadow-2xl space-y-4">
+            <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+                <h3 class="text-lg font-extrabold text-slate-800 flex items-center gap-2">
+                    <i class="fas fa-chalkboard-teacher text-sky-600"></i> Login Guru
+                </h3>
+                <button onclick="closeTeacherLoginModal()" class="text-slate-400 hover:text-slate-700 text-xl">&times;</button>
+            </div>
+            <p class="text-xs text-slate-600">
+                Masukkan kode akses guru untuk mengaktifkan pengelolaan galeri serta pengisian infografis <strong>SMAN 7 Pinrang &amp; LAPAS (WARANI)</strong>.
+            </p>
+            <form onsubmit="submitTeacherLogin(event)" class="space-y-4">
+                <div>
+                    <label class="block text-xs font-bold text-slate-700 mb-1">Kode Akses / PIN Guru</label>
+                    <input type="password" id="teacher-pin-input" required placeholder="Masukkan kode akses guru" autocomplete="off" class="w-full px-4 py-2.5 rounded-xl border border-slate-300 text-center tracking-widest font-bold text-base focus:ring-2 focus:ring-sky-500">
+                </div>
+                <button type="submit" class="w-full bg-sky-600 hover:bg-sky-700 text-white font-bold py-2.5 rounded-xl shadow transition">
+                    Masuk sebagai Guru
+                </button>
+            </form>
+        </div>
+    </div>
+
+    <!-- ==================== MODAL KONFIRMASI HAPUS KARYA ==================== -->
+    <div id="delete-confirm-modal" class="fixed inset-0 bg-slate-900/65 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4">
+        <div class="bg-white rounded-3xl max-w-sm w-full p-6 shadow-2xl space-y-4 text-center">
+            <div class="w-14 h-14 rounded-full bg-rose-100 text-rose-600 flex items-center justify-center text-2xl mx-auto">
+                <i class="fas fa-trash-alt"></i>
+            </div>
+            <h3 class="text-lg font-extrabold text-slate-800">Hapus Karya Ini?</h3>
+            <p id="delete-target-title" class="text-xs text-slate-600">Karya akan dihapus dari galeri secara permanen.</p>
+            <div class="flex gap-2 pt-2">
+                <button onclick="closeDeleteModal()" class="flex-1 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold py-2.5 rounded-xl text-sm transition">Batal</button>
+                <button onclick="executeDeleteInfographic()" class="flex-1 bg-rose-600 hover:bg-rose-700 text-white font-bold py-2.5 rounded-xl text-sm shadow transition">Ya, Hapus</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== MODAL UPLOAD INFOGRAFIS + PENJELASAN & SUMBER ==================== -->
+    <div id="upload-modal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4 overflow-y-auto">
+        <div class="bg-white rounded-3xl max-w-2xl w-full p-6 shadow-2xl space-y-4 my-6">
+            <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+                <div>
+                    <h3 class="text-lg font-extrabold text-slate-800"><i class="fas fa-cloud-upload-alt text-sky-600 mr-2"></i>Upload Karya &amp; Sumber Faktual</h3>
+                    <p class="text-xs text-slate-500">Sertakan penjelasan singkat dan sumber rujukan asli agar infografis dapat dipertanggungjawabkan.</p>
+                </div>
+                <button onclick="closeUploadModal()" class="text-slate-400 hover:text-slate-700 text-2xl">&times;</button>
+            </div>
+
+            <form id="upload-form" onsubmit="submitInfographic(event)" class="space-y-3.5">
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 mb-1">Judul Infografis <span class="text-rose-500">*</span></label>
+                        <input type="text" id="up-title" required placeholder="Contoh: Struktur Sel Tumbuhan" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 mb-1">Nama Pembuat (Guru / Siswa) <span class="text-rose-500">*</span></label>
+                        <input type="text" id="up-author" required placeholder="Contoh: Ibu Nurbaya / Siswa XI MIPA" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm">
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 mb-1">Mata Pelajaran / Kategori</label>
+                        <select id="up-category" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm">
+                            <optgroup label="Rumpun SAINS (IPA)">
+                                <option value="SAINS - Biologi">SAINS - Biologi</option>
+                                <option value="SAINS - Kimia">SAINS - Kimia</option>
+                                <option value="SAINS - Fisika">SAINS - Fisika &amp; Astronomi</option>
+                                <option value="SAINS - Geografi">SAINS - Geografi</option>
+                            </optgroup>
+                            <optgroup label="Mata Pelajaran Lainnya">
+                                <option value="Matematika">Matematika</option>
+                                <option value="IPS & Sejarah">IPS &amp; Sejarah</option>
+                                <option value="Bahasa & Seni">Bahasa &amp; Seni</option>
+                            </optgroup>
+                            <optgroup label="Non-Pelajaran / Umum">
+                                <option value="Lainnya">Lainnya (Umum / Kegiatan / Poster)</option>
+                            </optgroup>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 mb-1">Format Infografis</label>
+                        <select id="up-type" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm">
+                            <option value="2D">Infografis 2D (Gambar)</option>
+                            <option value="Bergerak">Infografis Bergerak (GIF)</option>
+                            <option value="3D">Infografis 3D</option>
+                        </select>
+                    </div>
+                </div>
+
+                <!-- Kotak Penjelasan Singkat & Sumber Asli (Tulisan / File) -->
+                <div class="bg-sky-50/80 border border-sky-200 p-4 rounded-2xl space-y-3">
+                    <h4 class="text-xs font-extrabold text-sky-900 uppercase tracking-wider flex items-center gap-1.5">
+                        <i class="fas fa-book-reader text-sky-600"></i> Penjelasan Singkat &amp; Rujukan Sumber Asli
+                    </h4>
+
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 mb-1">Penjelasan Singkat Gambar Infografis <span class="text-rose-500">*</span></label>
+                        <textarea id="up-desc" required rows="2" placeholder="Tuliskan ringkasan konsep utama, fakta penting, atau cara membaca infografis ini..." class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-xs sm:text-sm bg-white"></textarea>
+                    </div>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div>
+                            <label class="block text-xs font-bold text-slate-700 mb-1">Rujukan Sumber Tertulis (Buku / Jurnal / Lembaga) <span class="text-rose-500">*</span></label>
+                            <input type="text" id="up-source-text" required placeholder="Contoh: Campbell Biology Ed. 11 / Kemdikbud RI" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-xs bg-white">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold text-slate-700 mb-1">Tautan Referensi / Model 3D Embed (Opsional)</label>
+                            <input type="url" id="up-source-url" placeholder="https://kemdikbud.go.id/... atau link Sketchfab" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-xs bg-white">
+                        </div>
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 mb-1">Lampirkan File Dokumen Sumber (PDF, Word, Excel, TXT - Opsional)</label>
+                        <input type="file" id="up-source-file" accept=".pdf,.doc,.docx,.xls,.xlsx,.csv,.txt" class="w-full text-xs text-slate-600 bg-white p-1.5 rounded-xl border border-slate-200 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:font-bold file:bg-emerald-600 file:text-white hover:file:bg-emerald-700">
+                        <p class="text-[11px] text-slate-500 mt-1">Siswa dapat mengunduh file rujukan ini untuk memverifikasi keaslian data.</p>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 mb-1">Pilih File Gambar / GIF Infografis</label>
+                        <input type="file" id="up-file" accept="image/*" class="w-full text-xs text-slate-600 file:mr-3 file:py-2 file:px-3 file:rounded-xl file:border-0 file:font-bold file:bg-sky-50 file:text-sky-700 hover:file:bg-sky-100">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 mb-1">Atau Masukkan URL Gambar (Opsional)</label>
+                        <input type="url" id="up-url" placeholder="https://..." class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-xs">
+                    </div>
+                </div>
+
+                <div class="pt-2 flex justify-end gap-2">
+                    <button type="button" onclick="closeUploadModal()" class="px-4 py-2 rounded-xl text-sm font-semibold text-slate-600 hover:bg-slate-100">Batal</button>
+                    <button type="submit" class="bg-sky-600 hover:bg-sky-700 text-white font-bold px-5 py-2 rounded-xl text-sm shadow">Simpan &amp; Publikasikan</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- ==================== MODAL PRATINJAU INFOGRAFIS + PENJELASAN & SUMBER ==================== -->
+    <div id="preview-modal" class="fixed inset-0 bg-slate-900/80 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4 overflow-y-auto">
+        <div class="bg-white rounded-3xl max-w-4xl w-full overflow-hidden shadow-2xl my-6">
+            <div class="flex items-center justify-between px-6 py-4 border-b border-slate-100">
+                <div>
+                    <div class="flex flex-wrap items-center gap-2">
+                        <span id="prev-badge" class="bg-sky-100 text-sky-800 text-xs font-bold px-2.5 py-0.5 rounded-full">2D</span>
+                        <span class="bg-emerald-100 text-emerald-800 text-xs font-bold px-2.5 py-0.5 rounded-full flex items-center gap-1">
+                            <i class="fas fa-check-circle"></i> Sumber Faktual Terverifikasi
+                        </span>
+                    </div>
+                    <h3 id="prev-title" class="text-lg sm:text-xl font-extrabold text-slate-800 mt-1">Judul Infografis</h3>
+                </div>
+                <button onclick="closePreviewModal()" class="text-slate-400 hover:text-slate-700 text-2xl">&times;</button>
+            </div>
+
+            <div class="grid grid-cols-1 lg:grid-cols-12">
+                <!-- Kolom Gambar Infografis -->
+                <div class="lg:col-span-7 bg-slate-100 p-4 flex items-center justify-center max-h-[65vh] overflow-auto border-b lg:border-b-0 lg:border-r border-slate-200">
+                    <img id="prev-image" src="" alt="Pratinjau" class="max-h-[58vh] rounded-xl shadow-md object-contain">
+                </div>
+
+                <!-- Kolom Penjelasan Singkat & Sumber Asli (Tulisan / File) -->
+                <div class="lg:col-span-5 p-5 bg-white flex flex-col justify-between space-y-4">
+                    <div class="space-y-4">
+                        <div class="bg-sky-50/80 border border-sky-200 p-4 rounded-2xl">
+                            <h4 class="text-xs font-extrabold uppercase tracking-wider text-sky-800 mb-1.5 flex items-center gap-1.5">
+                                <i class="fas fa-align-left"></i> Penjelasan Singkat Materi
+                            </h4>
+                            <p id="prev-desc" class="text-xs sm:text-sm text-slate-700 leading-relaxed">
+                                Penjelasan materi infografis akan tampil di sini.
+                            </p>
+                        </div>
+
+                        <div class="bg-emerald-50/80 border border-emerald-200 p-4 rounded-2xl space-y-2.5">
+                            <h4 class="text-xs font-extrabold uppercase tracking-wider text-emerald-800 flex items-center gap-1.5">
+                                <i class="fas fa-shield-alt"></i> Rujukan Sumber Asli &amp; Faktual
+                            </h4>
+                            <p id="prev-source-text" class="text-xs sm:text-sm font-semibold text-slate-800">
+                                Sumber rujukan ilmiah
+                            </p>
+
+                            <!-- Tautan Sumber Eksternal -->
+                            <div id="prev-source-url-wrap" class="hidden pt-1">
+                                <a id="prev-source-url" href="#" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1.5 text-xs font-bold text-sky-700 hover:text-sky-900 underline">
+                                    <i class="fas fa-external-link-alt"></i> Buka Tautan Referensi / Model 3D Asli
+                                </a>
+                            </div>
+
+                            <!-- File Dokumen Sumber Terlampir -->
+                            <div id="prev-source-file-wrap" class="hidden pt-2 border-t border-emerald-200/80">
+                                <p class="text-[11px] font-bold text-emerald-900 mb-1.5">Lampiran File Sumber Pendukung:</p>
+                                <a id="prev-source-file-btn" href="#" download="dokumen_sumber" class="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-2 px-3 rounded-xl text-xs flex items-center justify-center gap-2 shadow-sm transition">
+                                    <i class="fas fa-file-alt"></i> <span id="prev-source-file-name">Unduh File Sumber</span>
+                                </a>
+                            </div>
+
+                            <!-- Unduh Lembar Penjelasan & Sitasi (.txt) -->
+                            <div class="pt-1">
+                                <button onclick="downloadCitationTxt()" class="w-full bg-white hover:bg-emerald-100 text-emerald-800 border border-emerald-300 font-bold py-1.5 px-3 rounded-xl text-xs flex items-center justify-center gap-1.5 transition">
+                                    <i class="fas fa-file-download"></i> Unduh Lembar Penjelasan &amp; Sitasi (.TXT)
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="pt-2 border-t border-slate-100 space-y-2.5">
+                        <p id="prev-meta" class="text-xs text-slate-500">Oleh: Pembuat</p>
+                        <a id="prev-download-btn" href="#" download="infografis.png" class="w-full bg-sky-600 hover:bg-sky-700 text-white font-bold px-5 py-2.5 rounded-xl text-sm shadow flex items-center justify-center gap-2">
+                            <i class="fas fa-download"></i> Unduh Gambar Infografis
+                        </a>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Toast Notifikasi -->
+    <div id="toast" class="fixed bottom-5 right-5 bg-slate-900 text-white px-5 py-3 rounded-2xl shadow-xl text-sm font-semibold transform translate-y-24 opacity-0 transition-all duration-300 z-50 flex items-center gap-2.5">
+        <i class="fas fa-check-circle text-emerald-400"></i>
+        <span id="toast-msg">Berhasil!</span>
+    </div>
+
+    <!-- ==================== JAVASCRIPT LOGIKA APLIKASI ==================== -->
+    <script>
+        // --- 1. DATA & STATE GLOBAL ---
+        const TEACHER_ACCESS_CODE = "1234";
+        let isTeacherLoggedIn = false;
+        let pendingDeleteId = null;
+        let activePreviewItem = null;
+
+        let currentSubjectGroup = 'all';
+        let currentSainsBranch = 'all';
+        let currentFormatFilter = 'all';
+
+        const DEFAULT_INFOGRAPHICS = [
+            {
+                id: 101,
+                title: "Siklus Krebs & Respirasi Seluler",
+                category: "SAINS - Biologi",
+                type: "2D",
+                author: "Tim Guru Biologi SMAN 7",
+                date: "2026-11-20",
+                description: "Menjelaskan tahapan pemecahan asetil-KoA di matriks mitokondria yang menghasilkan NADH, FADH2, CO2, dan energi ATP bagi aktivitas sel makhluk hidup.",
+                sourceText: "Campbell, N. A., & Reece, J. B. (Biology, Ed. 11) & Modul Biologi Kelas XII Kemdikbudristek.",
+                sourceUrl: "https://buku.kemdikbud.go.id/",
+                sourceFileName: "",
+                sourceFileData: "",
+                image: createSVGDataURI("Siklus Krebs & ATP", "SAINS - Biologi", "#0284c7", "#10b981", "Proses metabolisme aerob menghasilkan energi ATP di mitokondria.")
+            },
+            {
+                id: 102,
+                title: "Fotosintesis Tumbuhan Hijau",
+                category: "SAINS - Biologi",
+                type: "Bergerak",
+                author: "Lab IPA SMAN 7 Pinrang",
+                date: "2026-11-21",
+                description: "Menggambarkan reaksi terang di tilakoid dan siklus Calvin di stroma kloroplas yang mengubah karbon dioksida dan air menjadi glukosa serta oksigen.",
+                sourceText: "Taiz, L., & Zeiger, E. (Plant Physiology) & Pusat Perbukuan Kemdikbud RI.",
+                sourceUrl: "https://buku.kemdikbud.go.id/",
+                sourceFileName: "",
+                sourceFileData: "",
+                image: createSVGDataURI("Fotosintesis Cahaya", "SAINS - Biologi", "#059669", "#f59e0b", "6CO₂ + 6H₂O + Cahaya Matahari → C₆H₁₂O₆ (Glukosa) + 6O₂")
+            },
+            {
+                id: 103,
+                title: "Sistem Tata Surya & Gravitasi 3D",
+                category: "SAINS - Fisika",
+                type: "3D",
+                author: "Studio 3D EduGrafis",
+                date: "2026-11-22",
+                description: "Visualisasi 3 dimensi revolusi planet mengelilingi Matahari berdasarkan hukum gravitasi Newton dan hukum Kepler tentang lintasan orbit.",
+                sourceText: "NASA Solar System Exploration & Buku Fisika SMA Kelas X.",
+                sourceUrl: "https://science.nasa.gov/solar-system/",
+                sourceFileName: "",
+                sourceFileData: "",
+                image: createSVGDataURI("Tata Surya 3D Interaktif", "SAINS - Fisika", "#1e3a8a", "#38bdf8", "Buka tab '3D & Bergerak' untuk memutar model 360 derajat!")
+            },
+            {
+                id: 104,
+                title: "Sistem Periodik & Ikatan Kimia",
+                category: "SAINS - Kimia",
+                type: "3D",
+                author: "Tim Guru Kimia SMAN 7",
+                date: "2026-11-23",
+                description: "Pengelompokan unsur kimia berdasarkan kenaikan nomor atom, konfigurasi elektron, serta kemiripan sifat golongan logam, metaloid, dan non-logam.",
+                sourceText: "IUPAC Periodic Table of Elements & Chang, R. (General Chemistry).",
+                sourceUrl: "https://iupac.org/what-we-do/periodic-table-of-elements/",
+                sourceFileName: "",
+                sourceFileData: "",
+                image: createSVGDataURI("Sistem Periodik Unsur 3D", "SAINS - Kimia", "#0d9488", "#6366f1", "Pengelompokan unsur logam alkali, transisi, non-logam & gas mulia.")
+            },
+            {
+                id: 105,
+                title: "Siklus Air (Hidrologi) & Cuaca",
+                category: "SAINS - Geografi",
+                type: "Bergerak",
+                author: "Tim Geografi SMAN 7",
+                date: "2026-11-24",
+                description: "Sirkulasi air bumi melalui empat tahap utama: evaporasi dari perairan, kondensasi menjadi awan, presipitasi berupa hujan, dan infiltrasi ke dalam tanah.",
+                sourceText: "USGS Water Science School & Badan Meteorologi, Klimatologi, dan Geofisika (BMKG).",
+                sourceUrl: "https://www.usgs.gov/special-topics/water-science-school",
+                sourceFileName: "",
+                sourceFileData: "",
+                image: createSVGDataURI("Siklus Hidrologi Bumi", "SAINS - Geografi", "#0369a1", "#14b8a6", "Evaporasi, kondensasi awan, presipitasi hujan, dan infiltrasi tanah.")
+            },
+            {
+                id: 106,
+                title: "Persamaan Lingkaran & Fungsi Invers",
+                category: "Matematika",
+                type: "3D",
+                author: "Ibu Nurbaya (Matematika XI)",
+                date: "2026-11-25",
+                description: "Menunjukkan hubungan titik pusat, jari-jari (r), dan diameter pada lingkaran serta pencerminan kurva f(x) terhadap garis identitas y = x untuk memperoleh fungsi invers.",
+                sourceText: "Buku Matematika Tingkat Lanjut SMA Kelas XI (Kementerian Pendidikan, Kebudayaan, Riset, dan Teknologi).",
+                sourceUrl: "https://buku.kemdikbud.go.id/",
+                sourceFileName: "",
+                sourceFileData: "",
+                image: createSVGDataURI("Lingkaran & Fungsi Invers", "Matematika", "#4f46e5", "#06b6d4", "Visualisasi 3D jari-jari lingkaran dan pencerminan grafik y = x.")
+            },
+            {
+                id: 107,
+                title: "Poster Gerakan Sekolah Sehat & Literasi Digital",
+                category: "Lainnya",
+                type: "2D",
+                author: "OSIS & MPK SMAN 7 Pinrang",
+                date: "2026-11-26",
+                description: "Panduan praktis bagi warga SMAN 7 Pinrang dalam menerapkan pola hidup bersih, sehat, serta cakap dan beretika saat berinteraksi di ruang digital.",
+                sourceText: "Panduan Kampanye Sekolah Sehat Kemdikbudristek & Modul Literasi Digital Kominfo.",
+                sourceUrl: "",
+                sourceFileName: "",
+                sourceFileData: "",
+                image: createSVGDataURI("Sekolah Sehat & Cakap Digital", "Lainnya • Non-Pelajaran", "#0f766e", "#f59e0b", "Etika bermedia sosial, anti perundungan, dan budaya hidup bersih.")
+            }
+        ];
+
+        let infographics = [];
+        let appsScriptUrl = localStorage.getItem('edugrafis_sheets_url') || '';
+
+        function createSVGDataURI(title, subtitle, color1, color2, desc) {
+            const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="800" height="520" viewBox="0 0 800 520">
+                <defs>
+                    <linearGradient id="g" x1="0%" y1="0%" x2="100%" y2="100%">
+                        <stop offset="0%" stop-color="${color1}"/>
+                        <stop offset="100%" stop-color="${color2}"/>
+                    </linearGradient>
+                </defs>
+                <rect width="800" height="520" fill="url(#g)"/>
+                <circle cx="710" cy="90" r="120" fill="rgba(255,255,255,0.1)"/>
+                <circle cx="90" cy="450" r="150" fill="rgba(255,255,255,0.08)"/>
+                <rect x="45" y="45" width="710" height="430" rx="28" fill="rgba(255,255,255,0.94)"/>
+                <rect x="80" y="80" width="230" height="34" rx="17" fill="${color1}"/>
+                <text x="195" y="102" font-family="sans-serif" font-size="14" font-weight="bold" fill="#ffffff" text-anchor="middle">${subtitle}</text>
+                <text x="80" y="175" font-family="sans-serif" font-size="34" font-weight="bold" fill="#0f172a">${title}</text>
+                <line x1="80" y1="205" x2="260" y2="205" stroke="${color2}" stroke-width="6" stroke-linecap="round"/>
+                <text x="80" y="255" font-family="sans-serif" font-size="19" fill="#334155">${desc}</text>
+                <rect x="80" y="310" width="195" height="110" rx="16" fill="#f0f9ff" stroke="#bae6fd" stroke-width="2"/>
+                <text x="177" y="355" font-family="sans-serif" font-size="16" font-weight="bold" fill="${color1}" text-anchor="middle">1. Konsep Utama</text>
+                <text x="177" y="382" font-family="sans-serif" font-size="13" fill="#475569" text-anchor="middle">Visualisasi Terstruktur</text>
+                <rect x="302" y="310" width="195" height="110" rx="16" fill="#f0fdf4" stroke="#bbf7d0" stroke-width="2"/>
+                <text x="399" y="355" font-family="sans-serif" font-size="16" font-weight="bold" fill="#059669" text-anchor="middle">2. Sumber Faktual</text>
+                <text x="399" y="382" font-family="sans-serif" font-size="13" fill="#475569" text-anchor="middle">Terverifikasi &amp; Asli</text>
+                <rect x="524" y="310" width="195" height="110" rx="16" fill="#fffbeb" stroke="#fde68a" stroke-width="2"/>
+                <text x="621" y="355" font-family="sans-serif" font-size="16" font-weight="bold" fill="#d97706" text-anchor="middle">3. Siap Unduh</text>
+                <text x="621" y="382" font-family="sans-serif" font-size="13" fill="#475569" text-anchor="middle">Resolusi Tinggi PNG</text>
+            </svg>`;
+            return "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg);
+        }
+
+        function showToast(msg) {
+            const toast = document.getElementById('toast');
+            document.getElementById('toast-msg').textContent = msg;
+            toast.classList.remove('translate-y-24', 'opacity-0');
+            setTimeout(() => toast.classList.add('translate-y-24', 'opacity-0'), 3200);
+        }
+
+        // --- 2. NAVIGASI TAB ---
+        function switchTab(tabName) {
+            document.querySelectorAll('.tab-section').forEach(sec => sec.classList.add('hidden'));
+            document.getElementById('section-' + tabName).classList.remove('hidden');
+
+            document.querySelectorAll('.nav-btn').forEach(btn => {
+                btn.classList.remove('bg-white', 'text-sky-800', 'font-bold', 'shadow');
+                btn.classList.add('text-white', 'font-semibold');
+            });
+            const activeBtn = document.getElementById('tab-' + tabName);
+            if (activeBtn) {
+                activeBtn.classList.add('bg-white', 'text-sky-800', 'font-bold', 'shadow');
+                activeBtn.classList.remove('text-white', 'font-semibold');
+            }
+
+            if (tabName === 'studio3d') {
+                setTimeout(init3DScene, 100);
+            }
+        }
+
+        // --- 3. LOGIN GURU & HAK AKSES ---
+        function handleTeacherAuthClick() {
+            if (isTeacherLoggedIn) logoutTeacher();
+            else openTeacherLoginModal();
+        }
+
+        function openTeacherLoginModal() {
+            document.getElementById('teacher-pin-input').value = '';
+            document.getElementById('teacher-login-modal').classList.remove('hidden');
+            setTimeout(() => document.getElementById('teacher-pin-input').focus(), 100);
+        }
+
+        function closeTeacherLoginModal() {
+            document.getElementById('teacher-login-modal').classList.add('hidden');
+        }
+
+        function submitTeacherLogin(e) {
+            e.preventDefault();
+            const pin = document.getElementById('teacher-pin-input').value.trim();
+            if (pin === TEACHER_ACCESS_CODE) {
+                isTeacherLoggedIn = true;
+                sessionStorage.setItem('edugrafis_teacher_auth', 'true');
+                closeTeacherLoginModal();
+                updateTeacherUI();
+                renderGallery();
+                showToast("Berhasil masuk sebagai Guru Admin!");
+            } else {
+                showToast("Kode akses guru salah. Silakan coba lagi.");
+            }
+        }
+
+        function logoutTeacher() {
+            isTeacherLoggedIn = false;
+            sessionStorage.removeItem('edugrafis_teacher_auth');
+            updateTeacherUI();
+            renderGallery();
+            showToast("Anda telah keluar dari Mode Guru.");
+        }
+
+        function updateTeacherUI() {
+            const btnText = document.getElementById('teacher-auth-text');
+            const btnIcon = document.getElementById('teacher-auth-icon');
+            const btn = document.getElementById('btn-teacher-auth');
+            const banner = document.getElementById('teacher-mode-banner');
+
+            const schoolLocked = document.getElementById('school-editor-locked');
+            const schoolUnlocked = document.getElementById('school-editor-unlocked');
+            const schoolLockBadge = document.getElementById('school-lock-badge');
+
+            if (isTeacherLoggedIn) {
+                btnText.textContent = "Mode Guru (Aktif)";
+                btnIcon.className = "fas fa-user-check text-amber-300";
+                btn.classList.add('bg-amber-500/30', 'border-amber-300');
+                banner.classList.remove('hidden');
+
+                schoolLocked.classList.add('hidden');
+                schoolUnlocked.classList.remove('hidden');
+                schoolLockBadge.className = "bg-emerald-500 text-white text-xs font-bold px-3.5 py-2 rounded-xl flex items-center gap-1.5 shadow";
+                schoolLockBadge.innerHTML = '<i class="fas fa-unlock"></i> Akses Pengisian Guru Terbuka';
+            } else {
+                btnText.textContent = "Login Guru";
+                btnIcon.className = "fas fa-chalkboard-teacher";
+                btn.classList.remove('bg-amber-500/30', 'border-amber-300');
+                banner.classList.add('hidden');
+
+                schoolLocked.classList.remove('hidden');
+                schoolUnlocked.classList.add('hidden');
+                schoolLockBadge.className = "bg-rose-500/90 text-white text-xs font-bold px-3.5 py-2 rounded-xl flex items-center gap-1.5 shadow";
+                schoolLockBadge.innerHTML = '<i class="fas fa-lock"></i> Pengisian Terkunci (Khusus Guru)';
+            }
+        }
+
+        // --- 4. LOGIKA SMAN 7 PINRANG & LAPAS (WARANI) ---
+        let schoolDataState = {
+            sman7Title: "UPT SMAN 7 PINRANG",
+            sman7Desc: "Mewujudkan peserta didik yang berakhlak mulia, unggul dalam literasi sains & teknologi, berbudaya lingkungan hijau (Adiwiyata), serta berdaya saing global.",
+            sman7Source: "Data Pokok Pendidikan (Dapodik) & Profil Resmi UPT SMAN 7 Pinrang",
+            sman7Stat1: "850+",
+            sman7Stat2: "65+",
+            sman7Stat3: "Akreditasi A",
+            sman7Img: "",
+            lapasTitle: "LAPAS (LAPOR SAMPAH)",
+            lapasDesc: "Gerakan pelaporan titik sampah dan pengelolaan kebersihan lingkungan SMAN 7 Pinrang secara cepat, partisipatif, dan terukur yang dikelola bersama kader Organisasi WARANI.",
+            lapasSource: "Logbook Harian Kader Lingkungan Organisasi WARANI SMAN 7 Pinrang",
+            lapasStatus: "Zona Hijau Aktif (94% Tertangani)",
+            lapasImg: ""
+        };
+
+        function loadSchoolAndLapasData() {
+            const saved = localStorage.getItem('edugrafis_sman7_lapas');
+            if (saved) {
+                try { schoolDataState = { ...schoolDataState, ...JSON.parse(saved) }; } catch (e) {}
+            }
+            applySchoolDataToDOM();
+        }
+
+        function applySchoolDataToDOM() {
+            document.getElementById('disp-sman7-title').textContent = schoolDataState.sman7Title;
+            document.getElementById('disp-sman7-desc').textContent = schoolDataState.sman7Desc;
+            document.getElementById('disp-sman7-source').textContent = schoolDataState.sman7Source;
+            document.getElementById('disp-sman7-stat1-val').textContent = schoolDataState.sman7Stat1;
+            document.getElementById('disp-sman7-stat2-val').textContent = schoolDataState.sman7Stat2;
+            document.getElementById('disp-sman7-stat3-val').textContent = schoolDataState.sman7Stat3;
+
+            if (schoolDataState.sman7Img) {
+                document.getElementById('disp-sman7-img').src = schoolDataState.sman7Img;
+                document.getElementById('disp-sman7-img-wrap').classList.remove('hidden');
+            }
+
+            document.getElementById('disp-lapas-title').textContent = schoolDataState.lapasTitle;
+            document.getElementById('disp-lapas-desc').innerHTML = schoolDataState.lapasDesc;
+            document.getElementById('disp-lapas-source').textContent = schoolDataState.lapasSource;
+            document.getElementById('disp-lapas-status').textContent = schoolDataState.lapasStatus;
+
+            if (schoolDataState.lapasImg) {
+                document.getElementById('disp-lapas-img').src = schoolDataState.lapasImg;
+                document.getElementById('disp-lapas-img-wrap').classList.remove('hidden');
+            }
+
+            document.getElementById('input-sman7-title').value = schoolDataState.sman7Title;
+            document.getElementById('input-sman7-desc').value = schoolDataState.sman7Desc;
+            document.getElementById('input-sman7-source').value = schoolDataState.sman7Source;
+            document.getElementById('input-sman7-stat1').value = schoolDataState.sman7Stat1;
+            document.getElementById('input-sman7-stat2').value = schoolDataState.sman7Stat2;
+            document.getElementById('input-sman7-stat3').value = schoolDataState.sman7Stat3;
+            document.getElementById('input-lapas-title').value = schoolDataState.lapasTitle;
+            document.getElementById('input-lapas-desc').value = schoolDataState.lapasDesc.replace(/<[^>]*>?/gm, '');
+            document.getElementById('input-lapas-source').value = schoolDataState.lapasSource;
+            document.getElementById('input-lapas-status').value = schoolDataState.lapasStatus;
+        }
+
+        function saveSchoolAndLapasData() {
+            if (!isTeacherLoggedIn) {
+                showToast("Akses ditolak. Silakan Login Guru terlebih dahulu.");
+                return;
+            }
+            schoolDataState.sman7Title = document.getElementById('input-sman7-title').value;
+            schoolDataState.sman7Desc = document.getElementById('input-sman7-desc').value;
+            schoolDataState.sman7Source = document.getElementById('input-sman7-source').value;
+            schoolDataState.sman7Stat1 = document.getElementById('input-sman7-stat1').value;
+            schoolDataState.sman7Stat2 = document.getElementById('input-sman7-stat2').value;
+            schoolDataState.sman7Stat3 = document.getElementById('input-sman7-stat3').value;
+
+            schoolDataState.lapasTitle = document.getElementById('input-lapas-title').value;
+            schoolDataState.lapasDesc = document.getElementById('input-lapas-desc').value;
+            schoolDataState.lapasSource = document.getElementById('input-lapas-source').value;
+            schoolDataState.lapasStatus = document.getElementById('input-lapas-status').value;
+
+            const sman7File = document.getElementById('input-sman7-file').files[0];
+            const lapasFile = document.getElementById('input-lapas-file').files[0];
+
+            const finalizeSave = () => {
+                localStorage.setItem('edugrafis_sman7_lapas', JSON.stringify(schoolDataState));
+                applySchoolDataToDOM();
+                showToast("Infografis SMAN 7 Pinrang & LAPAS (WARANI) berhasil diperbarui!");
+            };
+
+            if (sman7File) {
+                const r1 = new FileReader();
+                r1.onload = (e) => {
+                    schoolDataState.sman7Img = e.target.result;
+                    if (lapasFile) {
+                        const r2 = new FileReader();
+                        r2.onload = (e2) => {
+                            schoolDataState.lapasImg = e2.target.result;
+                            finalizeSave();
+                        };
+                        r2.readAsDataURL(lapasFile);
+                    } else {
+                        finalizeSave();
+                    }
+                };
+                r1.readAsDataURL(sman7File);
+            } else if (lapasFile) {
+                const r2 = new FileReader();
+                r2.onload = (e2) => {
+                    schoolDataState.lapasImg = e2.target.result;
+                    finalizeSave();
+                };
+                r2.readAsDataURL(lapasFile);
+            } else {
+                finalizeSave();
+            }
+        }
+
+        function publishSchoolPosterToGallery() {
+            if (!isTeacherLoggedIn) return;
+            html2canvas(document.getElementById('poster-lapas'), { scale: 2 }).then(canvas => {
+                const newItem = {
+                    id: Date.now(),
+                    title: schoolDataState.lapasTitle + " - Organisasi WARANI",
+                    category: "Lainnya",
+                    type: "2D",
+                    author: "Guru Pembina WARANI SMAN 7 Pinrang",
+                    date: new Date().toISOString().split('T')[0],
+                    description: schoolDataState.lapasDesc.replace(/<[^>]*>?/gm, ''),
+                    sourceText: schoolDataState.lapasSource,
+                    sourceUrl: "",
+                    sourceFileName: "",
+                    sourceFileData: "",
+                    image: canvas.toDataURL('image/png')
+                };
+                infographics.unshift(newItem);
+                saveLocalData();
+                renderGallery();
+                pushToGoogleSheets(newItem);
+                showToast("Poster LAPAS (WARANI) dipublikasikan ke Galeri Utama!");
+            });
+        }
+
+        // --- 5. GALERI, FILTER MATA PELAJARAN & LAINNYA ---
+        function selectSubjectGroup(group) {
+            currentSubjectGroup = group;
+            currentSainsBranch = 'all';
+
+            document.querySelectorAll('.subject-card').forEach(card => card.classList.remove('subject-card-active'));
+            const activeCard = document.getElementById('subj-btn-' + group);
+            if (activeCard) activeCard.classList.add('subject-card-active');
+
+            const sainsBar = document.getElementById('sains-subfilter-bar');
+            if (group === 'SAINS') {
+                sainsBar.classList.remove('hidden');
+                selectSainsBranch('all');
+            } else {
+                sainsBar.classList.add('hidden');
+                renderGallery();
+            }
+        }
+
+        function selectSainsBranch(branch) {
+            currentSainsBranch = branch;
+            document.querySelectorAll('.branch-btn').forEach(btn => {
+                btn.classList.remove('bg-emerald-600', 'text-white', 'font-bold');
+                btn.classList.add('bg-white', 'text-emerald-800', 'font-semibold');
+            });
+            const activeBranchBtn = document.getElementById('branch-' + branch);
+            if (activeBranchBtn) {
+                activeBranchBtn.classList.add('bg-emerald-600', 'text-white', 'font-bold');
+                activeBranchBtn.classList.remove('bg-white', 'text-emerald-800', 'font-semibold');
+            }
+            renderGallery();
+        }
+
+        function filterFormat(fmt) {
+            currentFormatFilter = fmt;
+            document.querySelectorAll('.fmt-btn').forEach(btn => {
+                btn.classList.remove('bg-sky-600', 'text-white', 'font-bold');
+                btn.classList.add('bg-slate-100', 'text-slate-700', 'font-semibold');
+            });
+            const activeBtn = document.getElementById('fmt-' + fmt);
+            if (activeBtn) {
+                activeBtn.classList.add('bg-sky-600', 'text-white', 'font-bold');
+                activeBtn.classList.remove('bg-slate-100', 'text-slate-700', 'font-semibold');
+            }
+            renderGallery();
+        }
+
+        function renderGallery() {
+            const grid = document.getElementById('gallery-grid');
+            const keyword = document.getElementById('search-input').value.toLowerCase();
+            grid.innerHTML = '';
+
+            const filtered = infographics.filter(item => {
+                const cat = item.category || 'Lainnya';
+                let matchSubject = true;
+
+                if (currentSubjectGroup !== 'all') {
+                    if (currentSubjectGroup === 'SAINS') {
+                        matchSubject = cat.startsWith('SAINS');
+                        if (matchSubject && currentSainsBranch !== 'all') {
+                            matchSubject = cat.includes(currentSainsBranch);
+                        }
+                    } else if (currentSubjectGroup === 'Lainnya') {
+                        matchSubject = (cat === 'Lainnya' || cat === 'Umum' || (!cat.startsWith('SAINS') && cat !== 'Matematika' && cat !== 'IPS & Sejarah' && cat !== 'Bahasa & Seni'));
+                    } else {
+                        matchSubject = (cat === currentSubjectGroup);
+                    }
+                }
+
+                const matchFmt = currentFormatFilter === 'all' || item.type === currentFormatFilter;
+                const descStr = (item.description || '').toLowerCase();
+                const srcStr = (item.sourceText || '').toLowerCase();
+                const matchSearch = item.title.toLowerCase().includes(keyword) ||
+                                    cat.toLowerCase().includes(keyword) ||
+                                    item.author.toLowerCase().includes(keyword) ||
+                                    descStr.includes(keyword) ||
+                                    srcStr.includes(keyword);
+                return matchSubject && matchFmt && matchSearch;
+            });
+
+            if (filtered.length === 0) {
+                grid.innerHTML = `<div class="col-span-full text-center py-12 text-slate-500">
+                    <i class="fas fa-folder-open text-4xl mb-3 text-slate-300"></i>
+                    <p class="font-semibold">Belum ada infografis pada kategori ini.</p>
+                </div>`;
+                return;
+            }
+
+            filtered.forEach(item => {
+                const badgeColor = item.type === '3D' ? 'bg-teal-100 text-teal-800' :
+                                   item.type === 'Bergerak' ? 'bg-amber-100 text-amber-800' : 'bg-sky-100 text-sky-800';
+                const catBadgeColor = item.category === 'Lainnya' ? 'bg-slate-100 text-slate-700' : 'bg-emerald-50 text-emerald-700';
+
+                const descPreview = item.description || "Infografis edukasi visual untuk mendukung pemahaman konsep pembelajaran siswa.";
+                const srcPreview = item.sourceText || "Kurikulum Merdeka & Tim Guru SMAN 7 Pinrang";
+                const fileChip = item.sourceFileName ? `<span class="inline-flex items-center gap-1 bg-amber-100 text-amber-800 text-[10px] font-bold px-2 py-0.5 rounded-md"><i class="fas fa-paperclip"></i> File Sumber</span>` : '';
+
+                const deleteButtonHTML = isTeacherLoggedIn ? `
+                    <button onclick="promptDeleteInfographic(${item.id})" title="Hapus Karya (Mode Guru)" class="bg-rose-50 hover:bg-rose-600 text-rose-600 hover:text-white px-3 py-2 rounded-xl text-xs font-bold transition">
+                        <i class="fas fa-trash-alt"></i>
+                    </button>
+                ` : '';
+
+                const card = `
+                <div class="glass-card rounded-3xl overflow-hidden shadow-sm hover:shadow-xl transition duration-300 flex flex-col justify-between group">
+                    <div>
+                        <div class="relative h-48 bg-slate-200 overflow-hidden cursor-pointer" onclick="openPreviewModal(${item.id})">
+                            <img src="${item.image}" alt="${item.title}" class="w-full h-full object-cover group-hover:scale-105 transition duration-500">
+                            <span class="absolute top-3 left-3 ${badgeColor} text-xs font-extrabold px-3 py-1 rounded-full shadow-sm">
+                                ${item.type}
+                            </span>
+                            <span class="absolute top-3 right-3 ${catBadgeColor} border border-white/60 text-[11px] font-bold px-2.5 py-1 rounded-full shadow-sm">
+                                ${item.category}
+                            </span>
+                        </div>
+                        <div class="p-5 space-y-2.5">
+                            <div>
+                                <h3 class="font-extrabold text-slate-800 text-base line-clamp-1">${item.title}</h3>
+                                <p class="text-[11px] text-slate-500"><i class="fas fa-user-edit mr-1"></i> ${item.author} &bull; ${item.date}</p>
+                            </div>
+                            <p class="text-xs text-slate-600 line-clamp-2 leading-relaxed">${descPreview}</p>
+                            <div class="bg-emerald-50/90 border border-emerald-200/80 p-2.5 rounded-xl flex items-start justify-between gap-2">
+                                <div class="text-[11px] text-emerald-900 line-clamp-1">
+                                    <i class="fas fa-check-circle text-emerald-600 mr-1"></i><strong>Sumber:</strong> ${srcPreview}
+                                </div>
+                                ${fileChip}
+                            </div>
+                        </div>
+                    </div>
+                    <div class="px-5 pb-5 flex items-center gap-2">
+                        <button onclick="openPreviewModal(${item.id})" class="flex-1 bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold py-2 rounded-xl text-xs transition">
+                            <i class="fas fa-book-open mr-1 text-sky-600"></i> Penjelasan &amp; Sumber
+                        </button>
+                        <a href="${item.image}" download="${item.title.replace(/\s+/g, '_')}.png" class="bg-sky-600 hover:bg-sky-700 text-white font-bold px-3.5 py-2 rounded-xl text-xs text-center shadow-sm transition" title="Unduh Gambar">
+                            <i class="fas fa-download"></i>
+                        </a>
+                        ${deleteButtonHTML}
+                    </div>
+                </div>`;
+                grid.innerHTML += card;
+            });
+        }
+
+        function promptDeleteInfographic(id) {
+            if (!isTeacherLoggedIn) return;
+            const target = infographics.find(i => i.id == id);
+            if (!target) return;
+            pendingDeleteId = id;
+            document.getElementById('delete-target-title').textContent = `Hapus "${target.title}" dari galeri?`;
+            document.getElementById('delete-confirm-modal').classList.remove('hidden');
+        }
+
+        function closeDeleteModal() {
+            pendingDeleteId = null;
+            document.getElementById('delete-confirm-modal').classList.add('hidden');
+        }
+
+        function executeDeleteInfographic() {
+            if (!isTeacherLoggedIn || pendingDeleteId === null) return;
+            const deletedId = pendingDeleteId;
+            infographics = infographics.filter(i => i.id != deletedId);
+            saveLocalData();
+            renderGallery();
+            closeDeleteModal();
+            showToast("Karya berhasil dihapus dari galeri.");
+
+            if (appsScriptUrl) {
+                fetch(appsScriptUrl, {
+                    method: 'POST',
+                    mode: 'no-cors',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ action: 'delete', id: deletedId })
+                }).catch(() => {});
+            }
+        }
+
+        // --- 6. UPLOAD & PRATINJAU GALERI (DENGAN PENJELASAN & FILE SUMBER) ---
+        function openUploadModal() { document.getElementById('upload-modal').classList.remove('hidden'); }
+        function closeUploadModal() { document.getElementById('upload-modal').classList.add('hidden'); }
+
+        function submitInfographic(e) {
+            e.preventDefault();
+            const title = document.getElementById('up-title').value;
+            const category = document.getElementById('up-category').value;
+            const type = document.getElementById('up-type').value;
+            const author = document.getElementById('up-author').value;
+            const description = document.getElementById('up-desc').value.trim();
+            const sourceText = document.getElementById('up-source-text').value.trim();
+            const sourceUrl = document.getElementById('up-source-url').value.trim();
+
+            const fileInput = document.getElementById('up-file');
+            const urlInput = document.getElementById('up-url').value.trim();
+            const sourceFileInput = document.getElementById('up-source-file');
+
+            const readFileAsDataURL = (file) => new Promise((resolve) => {
+                if (!file) return resolve(null);
+                const reader = new FileReader();
+                reader.onload = (ev) => resolve({ name: file.name, data: ev.target.result });
+                reader.readAsDataURL(file);
+            });
+
+            Promise.all([
+                readFileAsDataURL(fileInput.files && fileInput.files[0]),
+                readFileAsDataURL(sourceFileInput.files && sourceFileInput.files[0])
+            ]).then(([imgResult, srcFileResult]) => {
+                const imageData = imgResult ? imgResult.data :
+                                  (urlInput ? urlInput : createSVGDataURI(title, category, "#0284c7", "#0d9488", description.slice(0, 65) + "..."));
+
+                const newItem = {
+                    id: Date.now(),
+                    title,
+                    category,
+                    type,
+                    author,
+                    date: new Date().toISOString().split('T')[0],
+                    description,
+                    sourceText,
+                    sourceUrl,
+                    sourceFileName: srcFileResult ? srcFileResult.name : "",
+                    sourceFileData: srcFileResult ? srcFileResult.data : "",
+                    image: imageData
+                };
+
+                infographics.unshift(newItem);
+                saveLocalData();
+                renderGallery();
+                closeUploadModal();
+                document.getElementById('upload-form').reset();
+                pushToGoogleSheets(newItem);
+                showToast("Infografis & sumber faktual berhasil dipublikasikan!");
+            });
+        }
+
+        function openPreviewModal(id) {
+            const item = infographics.find(i => i.id == id);
+            if (!item) return;
+            activePreviewItem = item;
+
+            document.getElementById('prev-badge').textContent = `${item.type} • ${item.category}`;
+            document.getElementById('prev-title').textContent = item.title;
+            document.getElementById('prev-image').src = item.image;
+            document.getElementById('prev-meta').textContent = `Dibuat oleh: ${item.author} (${item.date})`;
+
+            document.getElementById('prev-desc').textContent = item.description || "Infografis pembelajaran visual terstruktur.";
+            document.getElementById('prev-source-text').textContent = item.sourceText || "Kurikulum Merdeka & Tim Guru SMAN 7 Pinrang";
+
+            const urlWrap = document.getElementById('prev-source-url-wrap');
+            const urlLink = document.getElementById('prev-source-url');
+            if (item.sourceUrl) {
+                urlLink.href = item.sourceUrl;
+                urlWrap.classList.remove('hidden');
+            } else {
+                urlWrap.classList.add('hidden');
+            }
+
+            const fileWrap = document.getElementById('prev-source-file-wrap');
+            const fileBtn = document.getElementById('prev-source-file-btn');
+            const fileNameEl = document.getElementById('prev-source-file-name');
+            if (item.sourceFileData && item.sourceFileName) {
+                fileBtn.href = item.sourceFileData;
+                fileBtn.download = item.sourceFileName;
+                fileNameEl.textContent = "Unduh Sumber: " + item.sourceFileName;
+                fileWrap.classList.remove('hidden');
+            } else {
+                fileWrap.classList.add('hidden');
+            }
+
+            const dlBtn = document.getElementById('prev-download-btn');
+            dlBtn.href = item.image;
+            dlBtn.download = item.title.replace(/\s+/g, '_') + '.png';
+            document.getElementById('preview-modal').classList.remove('hidden');
+        }
+
+        function closePreviewModal() {
+            document.getElementById('preview-modal').classList.add('hidden');
+            activePreviewItem = null;
+        }
+
+        function downloadCitationTxt() {
+            if (!activePreviewItem) return;
+            const item = activePreviewItem;
+            const textContent = [
+                "====================================================",
+                "LEMBAR PENJELASAN & SUMBER RUJUKAN INFOGRAFIS",
+                "EduGrafis Studio - UPT SMAN 7 Pinrang",
+                "====================================================",
+                "",
+                "Judul Infografis : " + item.title,
+                "Mata Pelajaran   : " + item.category,
+                "Format Media     : " + item.type,
+                "Pembuat          : " + item.author,
+                "Tanggal          : " + item.date,
+                "",
+                "--- PENJELASAN SINGKAT ---",
+                item.description || "-",
+                "",
+                "--- SUMBER RUJUKAN ASLI & FAKTUAL ---",
+                item.sourceText || "-",
+                item.sourceUrl ? ("Tautan Referensi : " + item.sourceUrl) : "",
+                item.sourceFileName ? ("Lampiran File    : " + item.sourceFileName) : "",
+                "",
+                "===================================================="
+            ].filter(Boolean).join("\n");
+
+            const blob = new Blob([textContent], { type: "text/plain;charset=utf-8" });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement("a");
+            a.href = url;
+            a.download = "Sumber_Penjelasan_" + item.title.replace(/\s+/g, "_") + ".txt";
+            a.click();
+            URL.revokeObjectURL(url);
+            showToast("Lembar penjelasan & sitasi (.TXT) diunduh!");
+        }
+
+        // --- 7. STUDIO 3D INTERAKTIF (8 MODEL BAWAAN + MUAT FILE 3D .GLB / .GLTF) ---
+        let scene, camera, renderer, activeGroup, isRotating = true, isInitialized3D = false;
+        let isDragging = false, prevMouse = { x: 0, y: 0 };
+        let current3DSourceText = "NASA Solar System Exploration & Buku Fisika SMA";
+        let current3DFileName = "";
+        let current3DFileData = "";
+
+        function init3DScene() {
+            const container = document.getElementById('canvas3d-container');
+            if (isInitialized3D) {
+                renderer.setSize(container.clientWidth, container.clientHeight);
+                camera.aspect = container.clientWidth / container.clientHeight;
+                camera.updateProjectionMatrix();
+                return;
+            }
+            scene = new THREE.Scene();
+            scene.background = new THREE.Color(0x0f172a);
+
+            camera = new THREE.PerspectiveCamera(45, container.clientWidth / container.clientHeight, 0.1, 1000);
+            camera.position.set(0, 3.2, 8.8);
+            camera.lookAt(0, 0, 0);
+
+            renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+            renderer.setSize(container.clientWidth, container.clientHeight);
+            container.appendChild(renderer.domElement);
+
+            const ambientLight = new THREE.AmbientLight(0xffffff, 0.85);
+            scene.add(ambientLight);
+            const pointLight = new THREE.PointLight(0xffffff, 1.3);
+            pointLight.position.set(6, 8, 8);
+            scene.add(pointLight);
+            const dirLight = new THREE.DirectionalLight(0xffffff, 0.8);
+            dirLight.position.set(-5, 6, -4);
+            scene.add(dirLight);
+
+            activeGroup = new THREE.Group();
+            scene.add(activeGroup);
+            buildSolarSystemModel();
+
+            renderer.domElement.addEventListener('mousedown', e => { isDragging = true; prevMouse = { x: e.clientX, y: e.clientY }; });
+            window.addEventListener('mouseup', () => isDragging = false);
+            renderer.domElement.addEventListener('mousemove', e => {
+                if (!isDragging) return;
+                activeGroup.rotation.y += (e.clientX - prevMouse.x) * 0.01;
+                activeGroup.rotation.x += (e.clientY - prevMouse.y) * 0.01;
+                prevMouse = { x: e.clientX, y: e.clientY };
+            });
+
+            renderer.domElement.addEventListener('touchstart', e => {
+                if (e.touches.length === 1) {
+                    isDragging = true;
+                    prevMouse = { x: e.touches[0].clientX, y: e.touches[0].clientY };
+                }
+            });
+            renderer.domElement.addEventListener('touchend', () => isDragging = false);
+            renderer.domElement.addEventListener('touchmove', e => {
+                if (!isDragging || e.touches.length !== 1) return;
+                activeGroup.rotation.y += (e.touches[0].clientX - prevMouse.x) * 0.012;
+                activeGroup.rotation.x += (e.touches[0].clientY - prevMouse.y) * 0.012;
+                prevMouse = { x: e.touches[0].clientX, y: e.touches[0].clientY };
+            });
+
+            isInitialized3D = true;
+            animate3D();
+        }
+
+        function clearActiveGroup() {
+            while (activeGroup.children.length > 0) activeGroup.remove(activeGroup.children[0]);
+            activeGroup.rotation.set(0, 0, 0);
+        }
+
+        function loadExternal3DModel(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+
+            if (!isInitialized3D) init3DScene();
+
+            if (typeof THREE.GLTFLoader === 'undefined') {
+                showToast("GLTFLoader belum termuat. Periksa koneksi internet Anda.");
+                return;
+            }
+
+            const url = URL.createObjectURL(file);
+            const loader = new THREE.GLTFLoader();
+
+            loader.load(url, function(gltf) {
+                clearActiveGroup();
+                const model = gltf.scene;
+
+                // Otomatis pusatkan dan skalakan model 3D agar proporsional di tengah layar
+                const box = new THREE.Box3().setFromObject(model);
+                const center = box.getCenter(new THREE.Vector3());
+                const size = box.getSize(new THREE.Vector3());
+                const maxDim = Math.max(size.x, size.y, size.z) || 1;
+                const scale = 4.0 / maxDim;
+
+                model.scale.setScalar(scale);
+                model.position.sub(center.multiplyScalar(scale));
+                activeGroup.add(model);
+
+                const cleanTitle = file.name.replace(/\.[^/.]+$/, "");
+                const defaultDesc = "Model 3D interaktif (" + file.name + "). Klik dan geser layar untuk memutar objek 360°.";
+                const defaultSrc = "File Model 3D Asli (" + file.name + ") - Studio EduGrafis";
+
+                document.getElementById('model3d-title').textContent = cleanTitle;
+                document.getElementById('model3d-desc').textContent = defaultDesc;
+                document.getElementById('model3d-source').innerHTML = `<i class="fas fa-book mr-1"></i> Sumber: ${defaultSrc}`;
+                current3DSourceText = defaultSrc;
+
+                // Tampilkan bilah pengisian keterangan & sumber kustom
+                document.getElementById('custom-3d-source-bar').classList.remove('hidden');
+                document.getElementById('custom-3d-filename').textContent = file.name;
+                document.getElementById('custom-3d-desc-input').value = defaultDesc;
+                document.getElementById('custom-3d-source-input').value = defaultSrc;
+
+                // Simpan file .glb sebagai data URI jika ukurannya < 2.5 MB agar bisa diunduh kembali dari galeri
+                current3DFileName = file.name;
+                if (file.size <= 2.5 * 1024 * 1024) {
+                    const reader = new FileReader();
+                    reader.onload = (ev) => { current3DFileData = ev.target.result; };
+                    reader.readAsDataURL(file);
+                } else {
+                    current3DFileData = "";
+                }
+
+                showToast("File 3D (" + file.name + ") berhasil dimuat ke kanvas!");
+            }, undefined, function(error) {
+                console.error(error);
+                showToast("Gagal memuat file 3D. Pastikan format file adalah .glb atau .gltf.");
+            });
+        }
+
+        function updateCustom3DMetadata() {
+            const descVal = document.getElementById('custom-3d-desc-input').value.trim();
+            const srcVal = document.getElementById('custom-3d-source-input').value.trim();
+            if (descVal) document.getElementById('model3d-desc').textContent = descVal;
+            if (srcVal) {
+                current3DSourceText = srcVal;
+                document.getElementById('model3d-source').innerHTML = `<i class="fas fa-book mr-1"></i> Sumber: ${srcVal}`;
+            }
+        }
+
+        function buildSolarSystemModel() {
+            clearActiveGroup();
+            const sun = new THREE.Mesh(
+                new THREE.SphereGeometry(1.15, 32, 32),
+                new THREE.MeshBasicMaterial({ color: 0xfacc15 })
+            );
+            activeGroup.add(sun);
+
+            const planets = [
+                { r: 0.22, dist: 1.9, color: 0x94a3b8, speed: 0.025 },
+                { r: 0.34, dist: 2.7, color: 0x38bdf8, speed: 0.018 },
+                { r: 0.28, dist: 3.5, color: 0xf97316, speed: 0.014 },
+                { r: 0.55, dist: 4.5, color: 0xd97706, speed: 0.009 }
+            ];
+            planets.forEach(p => {
+                const ring = new THREE.Mesh(
+                    new THREE.RingGeometry(p.dist - 0.02, p.dist + 0.02, 64),
+                    new THREE.MeshBasicMaterial({ color: 0x334155, side: THREE.DoubleSide })
+                );
+                ring.rotation.x = Math.PI / 2;
+                activeGroup.add(ring);
+
+                const mesh = new THREE.Mesh(
+                    new THREE.SphereGeometry(p.r, 24, 24),
+                    new THREE.MeshStandardMaterial({ color: p.color, roughness: 0.4 })
+                );
+                mesh.userData = { dist: p.dist, angle: Math.random() * Math.PI * 2, speed: p.speed, type: 'orbit' };
+                activeGroup.add(mesh);
+            });
+        }
+
+        function buildAtomModel() {
+            clearActiveGroup();
+            for (let i = 0; i < 6; i++) {
+                const nucleon = new THREE.Mesh(
+                    new THREE.SphereGeometry(0.32, 20, 20),
+                    new THREE.MeshStandardMaterial({ color: i % 2 === 0 ? 0xef4444 : 0x3b82f6 })
+                );
+                nucleon.position.set((Math.random() - 0.5) * 0.45, (Math.random() - 0.5) * 0.45, (Math.random() - 0.5) * 0.45);
+                activeGroup.add(nucleon);
+            }
+            const tilts = [0, Math.PI / 3, -Math.PI / 3];
+            tilts.forEach((tilt, idx) => {
+                const orbitGroup = new THREE.Group();
+                orbitGroup.rotation.z = tilt;
+                orbitGroup.rotation.x = Math.PI / 4;
+                const torus = new THREE.Mesh(
+                    new THREE.TorusGeometry(2.6, 0.03, 16, 64),
+                    new THREE.MeshBasicMaterial({ color: 0x38bdf8 })
+                );
+                orbitGroup.add(torus);
+                const electron = new THREE.Mesh(
+                    new THREE.SphereGeometry(0.18, 16, 16),
+                    new THREE.MeshBasicMaterial({ color: 0xfacc15 })
+                );
+                electron.userData = { dist: 2.6, angle: idx * 2, speed: 0.04, type: 'electron' };
+                orbitGroup.add(electron);
+                activeGroup.add(orbitGroup);
+            });
+        }
+
+        function buildCircleGeometryModel() {
+            clearActiveGroup();
+            const sphere = new THREE.Mesh(
+                new THREE.SphereGeometry(2.2, 28, 28),
+                new THREE.MeshStandardMaterial({ color: 0x0284c7, wireframe: true, transparent: true, opacity: 0.35 })
+            );
+            activeGroup.add(sphere);
+
+            const circleRing = new THREE.Mesh(
+                new THREE.TorusGeometry(2.2, 0.06, 16, 64),
+                new THREE.MeshBasicMaterial({ color: 0x38bdf8 })
+            );
+            circleRing.rotation.x = Math.PI / 2;
+            activeGroup.add(circleRing);
+
+            const centerDot = new THREE.Mesh(
+                new THREE.SphereGeometry(0.16, 16, 16),
+                new THREE.MeshBasicMaterial({ color: 0xfacc15 })
+            );
+            activeGroup.add(centerDot);
+
+            const diamGeo = new THREE.CylinderGeometry(0.04, 0.04, 4.4, 12);
+            const diamMesh = new THREE.Mesh(diamGeo, new THREE.MeshBasicMaterial({ color: 0x10b981 }));
+            diamMesh.rotation.z = Math.PI / 2;
+            activeGroup.add(diamMesh);
+
+            const radGroup = new THREE.Group();
+            const radGeo = new THREE.CylinderGeometry(0.05, 0.05, 2.2, 12);
+            const radMesh = new THREE.Mesh(radGeo, new THREE.MeshBasicMaterial({ color: 0xf97316 }));
+            radMesh.rotation.z = Math.PI / 2;
+            radMesh.position.x = 1.1;
+            radGroup.add(radMesh);
+            radGroup.userData = { type: 'spinY', speed: 0.025 };
+            activeGroup.add(radGroup);
+        }
+
+        function buildInverseFunctionModel() {
+            clearActiveGroup();
+            const axisMat = new THREE.MeshBasicMaterial({ color: 0x64748b });
+            const xAxis = new THREE.Mesh(new THREE.BoxGeometry(5.5, 0.03, 0.03), axisMat);
+            const yAxis = new THREE.Mesh(new THREE.BoxGeometry(0.03, 5.5, 0.03), axisMat);
+            activeGroup.add(xAxis, yAxis);
+
+            const mirrorPts = [new THREE.Vector3(-2.4, -2.4, 0), new THREE.Vector3(2.4, 2.4, 0)];
+            const mirrorLine = new THREE.Line(
+                new THREE.BufferGeometry().setFromPoints(mirrorPts),
+                new THREE.LineBasicMaterial({ color: 0xfacc15 })
+            );
+            activeGroup.add(mirrorLine);
+
+            const fPts = [], invPts = [];
+            for (let t = -1.4; t <= 1.4; t += 0.1) {
+                const yVal = Math.pow(t, 3) * 0.7 + 0.5 * t;
+                fPts.push(new THREE.Vector3(t, yVal, 0.15));
+                invPts.push(new THREE.Vector3(yVal, t, -0.15));
+            }
+            const fCurve = new THREE.Line(new THREE.BufferGeometry().setFromPoints(fPts), new THREE.LineBasicMaterial({ color: 0x38bdf8 }));
+            const invCurve = new THREE.Line(new THREE.BufferGeometry().setFromPoints(invPts), new THREE.LineBasicMaterial({ color: 0xf43f5e }));
+            activeGroup.add(fCurve, invCurve);
+
+            const dotA = new THREE.Mesh(new THREE.SphereGeometry(0.16, 16, 16), new THREE.MeshBasicMaterial({ color: 0x38bdf8 }));
+            const dotB = new THREE.Mesh(new THREE.SphereGeometry(0.16, 16, 16), new THREE.MeshBasicMaterial({ color: 0xf43f5e }));
+            dotA.userData = { type: 'inverseDot', role: 'A', phase: 0 };
+            dotB.userData = { type: 'inverseDot', role: 'B', phase: 0 };
+            activeGroup.add(dotA, dotB);
+        }
+
+        function buildHumanOrgansModel() {
+            clearActiveGroup();
+            const torso = new THREE.Mesh(
+                new THREE.CylinderGeometry(1.4, 1.2, 4.2, 24),
+                new THREE.MeshStandardMaterial({ color: 0x94a3b8, transparent: true, opacity: 0.22 })
+            );
+            activeGroup.add(torso);
+
+            const lungMat = new THREE.MeshStandardMaterial({ color: 0xfb7185, roughness: 0.5 });
+            const lungL = new THREE.Mesh(new THREE.SphereGeometry(0.65, 20, 20), lungMat);
+            lungL.scale.set(0.75, 1.35, 0.7);
+            lungL.position.set(-0.62, 0.85, 0);
+            const lungR = lungL.clone();
+            lungR.position.set(0.62, 0.85, 0);
+            activeGroup.add(lungL, lungR);
+
+            const heart = new THREE.Mesh(
+                new THREE.SphereGeometry(0.36, 20, 20),
+                new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.3 })
+            );
+            heart.position.set(0.15, 0.8, 0.35);
+            heart.userData = { type: 'heartbeat', phase: 0 };
+            activeGroup.add(heart);
+
+            const liver = new THREE.Mesh(
+                new THREE.SphereGeometry(0.55, 18, 18),
+                new THREE.MeshStandardMaterial({ color: 0x92400e })
+            );
+            liver.scale.set(1.2, 0.65, 0.7);
+            liver.position.set(-0.35, -0.1, 0.2);
+            activeGroup.add(liver);
+
+            const stomach = new THREE.Mesh(
+                new THREE.SphereGeometry(0.45, 18, 18),
+                new THREE.MeshStandardMaterial({ color: 0xf59e0b })
+            );
+            stomach.scale.set(1.1, 0.8, 0.7);
+            stomach.position.set(0.4, -0.25, 0.15);
+            activeGroup.add(stomach);
+
+            const intestine = new THREE.Mesh(
+                new THREE.TorusKnotGeometry(0.48, 0.14, 64, 12),
+                new THREE.MeshStandardMaterial({ color: 0xfdba74 })
+            );
+            intestine.position.set(0, -1.15, 0.1);
+            activeGroup.add(intestine);
+        }
+
+        function buildPlantCellModel() {
+            clearActiveGroup();
+            const wall = new THREE.Mesh(
+                new THREE.BoxGeometry(3.8, 2.6, 2.2),
+                new THREE.MeshStandardMaterial({ color: 0x15803d, transparent: true, opacity: 0.38 })
+            );
+            activeGroup.add(wall);
+
+            const vacuole = new THREE.Mesh(
+                new THREE.SphereGeometry(0.85, 20, 20),
+                new THREE.MeshStandardMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.75 })
+            );
+            vacuole.scale.set(1.25, 0.85, 0.85);
+            vacuole.position.set(-0.45, -0.1, 0);
+            activeGroup.add(vacuole);
+
+            const nucleus = new THREE.Mesh(
+                new THREE.SphereGeometry(0.45, 20, 20),
+                new THREE.MeshStandardMaterial({ color: 0x7e22ce })
+            );
+            nucleus.position.set(1.05, 0.45, 0.2);
+            activeGroup.add(nucleus);
+
+            const chloroPositions = [[-1.2, 0.7, 0.4], [0.4, -0.75, 0.45], [1.1, -0.55, -0.4], [-1.1, -0.7, -0.35]];
+            chloroPositions.forEach(pos => {
+                const chloro = new THREE.Mesh(
+                    new THREE.SphereGeometry(0.28, 16, 16),
+                    new THREE.MeshStandardMaterial({ color: 0x22c55e })
+                );
+                chloro.scale.set(1.4, 0.7, 0.7);
+                chloro.position.set(...pos);
+                activeGroup.add(chloro);
+            });
+        }
+
+        function buildAnimalCellModel() {
+            clearActiveGroup();
+            const membrane = new THREE.Mesh(
+                new THREE.SphereGeometry(2.1, 32, 32),
+                new THREE.MeshStandardMaterial({ color: 0xf472b6, transparent: true, opacity: 0.3 })
+            );
+            activeGroup.add(membrane);
+
+            const nucleus = new THREE.Mesh(
+                new THREE.SphereGeometry(0.62, 24, 24),
+                new THREE.MeshStandardMaterial({ color: 0x6d28d9 })
+            );
+            activeGroup.add(nucleus);
+
+            const mitoPositions = [[1.1, 0.5, 0.4], [-1.1, -0.4, 0.5], [0.4, -1.1, -0.4]];
+            mitoPositions.forEach(pos => {
+                const mito = new THREE.Mesh(
+                    new THREE.SphereGeometry(0.26, 16, 16),
+                    new THREE.MeshStandardMaterial({ color: 0xea580c })
+                );
+                mito.scale.set(1.5, 0.7, 0.7);
+                mito.position.set(...pos);
+                activeGroup.add(mito);
+            });
+
+            const c1 = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 0.4, 12), new THREE.MeshBasicMaterial({ color: 0xfacc15 }));
+            const c2 = c1.clone();
+            c2.rotation.z = Math.PI / 2;
+            c1.position.set(0.85, 0.85, -0.2);
+            c2.position.set(0.95, 0.85, -0.2);
+            activeGroup.add(c1, c2);
+        }
+
+        function buildPeriodicTableModel() {
+            clearActiveGroup();
+            const rows = 4, cols = 8;
+            const groupColors = [0xef4444, 0xf97316, 0xeab308, 0xeab308, 0x10b981, 0x06b6d4, 0x3b82f6, 0xa855f7];
+            for (let r = 0; r < rows; r++) {
+                for (let c = 0; c < cols; c++) {
+                    if (r === 0 && c > 0 && c < 7) continue;
+                    const h = 0.4 + ((r + c) % 3) * 0.25;
+                    const block = new THREE.Mesh(
+                        new THREE.BoxGeometry(0.55, h, 0.55),
+                        new THREE.MeshStandardMaterial({ color: groupColors[c], roughness: 0.35 })
+                    );
+                    block.position.set((c - 3.5) * 0.72, h / 2 - 0.5, (r - 1.5) * 0.75);
+                    activeGroup.add(block);
+                }
+            }
+        }
+
+        const MODEL_INFO_MAP = {
+            solar: { title: "Sistem Tata Surya 3D", desc: "Menampilkan Matahari sebagai pusat dan planet yang mengorbit sesuai lintasan elips.", source: "NASA Solar System Exploration & Buku Fisika SMA" },
+            atom: { title: "Struktur Atom 3D", desc: "Inti atom (proton & neutron) dikelilingi elektron pada lintasan orbital 3 dimensi.", source: "Model Atom Bohr-Mekanika Kuantum & Kimia SMA Kelas X" },
+            circle: { title: "Lingkaran & Bola Geometri 3D", desc: "Menunjukkan titik pusat (kuning), diameter (hijau), dan jari-jari r (oranye) pada lingkaran.", source: "Buku Matematika Tingkat Lanjut SMA Kelas XI Kemdikbud" },
+            inverse: { title: "Grafik Fungsi Invers f⁻¹(x) 3D", desc: "Kurva f(x) (biru) dicerminkan terhadap garis y = x (kuning) menghasilkan f⁻¹(x) (merah).", source: "Buku Matematika SMA Kelas XI & Geogebra Geometry" },
+            organs: { title: "Organ Tubuh Manusia 3D", desc: "Visualisasi jantung berdetak, paru-paru kanan-kiri, hati, lambung, dan saluran usus.", source: "Tortora Principles of Anatomy & Physiology" },
+            plantcell: { title: "Sel Tumbuhan 3D", desc: "Memiliki dinding sel kaku (hijau), vakuola besar (biru), kloroplas, dan nukleus (ungu).", source: "Campbell Biology & Modul Biologi Sel SMA Kelas XI" },
+            animalcell: { title: "Sel Hewan 3D", desc: "Membran sel lentur tanpa dinding sel, nukleus di tengah, mitokondria, dan sentriol.", source: "Campbell Biology & Modul Biologi Sel SMA Kelas XI" },
+            periodic: { title: "Sistem Periodik Unsur 3D", desc: "Blok warna menunjukkan golongan alkali (merah), logam transisi (kuning), hingga gas mulia (ungu).", source: "IUPAC Periodic Table of Elements" }
+        };
+
+        function change3DModel(val) {
+            document.getElementById('custom-3d-source-bar').classList.add('hidden');
+            current3DFileName = "";
+            current3DFileData = "";
+
+            const info = MODEL_INFO_MAP[val];
+            if (info) {
+                document.getElementById('model3d-title').textContent = info.title;
+                document.getElementById('model3d-desc').textContent = info.desc;
+                document.getElementById('model3d-source').innerHTML = `<i class="fas fa-book mr-1"></i> Sumber: ${info.source}`;
+                current3DSourceText = info.source;
+            }
+            if (val === 'solar') buildSolarSystemModel();
+            else if (val === 'atom') buildAtomModel();
+            else if (val === 'circle') buildCircleGeometryModel();
+            else if (val === 'inverse') buildInverseFunctionModel();
+            else if (val === 'organs') buildHumanOrgansModel();
+            else if (val === 'plantcell') buildPlantCellModel();
+            else if (val === 'animalcell') buildAnimalCellModel();
+            else if (val === 'periodic') buildPeriodicTableModel();
+        }
+
+        function animate3D() {
+            requestAnimationFrame(animate3D);
+            if (isRotating && activeGroup) activeGroup.rotation.y += 0.004;
+
+            activeGroup.traverse(obj => {
+                if (!obj.userData) return;
+                if (obj.userData.type === 'orbit' || obj.userData.type === 'electron') {
+                    obj.userData.angle += obj.userData.speed;
+                    obj.position.x = Math.cos(obj.userData.angle) * obj.userData.dist;
+                    obj.position.z = Math.sin(obj.userData.angle) * obj.userData.dist;
+                } else if (obj.userData.type === 'spinY') {
+                    obj.rotation.y += obj.userData.speed;
+                } else if (obj.userData.type === 'heartbeat') {
+                    obj.userData.phase += 0.12;
+                    const s = 1 + Math.sin(obj.userData.phase) * 0.14;
+                    obj.scale.set(s, s, s);
+                } else if (obj.userData.type === 'inverseDot') {
+                    obj.userData.phase += 0.025;
+                    const t = Math.sin(obj.userData.phase) * 1.3;
+                    const yVal = Math.pow(t, 3) * 0.7 + 0.5 * t;
+                    if (obj.userData.role === 'A') obj.position.set(t, yVal, 0.15);
+                    else obj.position.set(yVal, t, -0.15);
+                }
+            });
+            renderer.render(scene, camera);
+        }
+
+        function toggle3DRotation() { isRotating = !isRotating; }
+        function reset3DCamera() {
+            if (activeGroup) activeGroup.rotation.set(0, 0, 0);
+            if (camera) camera.position.set(0, 3.2, 8.8);
+        }
+
+        function download3DCanvas() {
+            renderer.render(scene, camera);
+            const link = document.createElement('a');
+            link.download = 'Infografis-3D-EduGrafis.png';
+            link.href = renderer.domElement.toDataURL('image/png');
+            link.click();
+            showToast("Infografis 3D berhasil diunduh!");
+        }
+
+        function save3DToGallery() {
+            renderer.render(scene, camera);
+            const modelVal = document.getElementById('model3d-selector').value;
+            const title = document.getElementById('model3d-title').textContent;
+            const desc = document.getElementById('model3d-desc').textContent;
+
+            let cat = 'SAINS - Fisika';
+            if (current3DFileName) cat = 'Lainnya';
+            else if (modelVal === 'circle' || modelVal === 'inverse') cat = 'Matematika';
+            else if (modelVal === 'organs' || modelVal === 'plantcell' || modelVal === 'animalcell') cat = 'SAINS - Biologi';
+            else if (modelVal === 'periodic') cat = 'SAINS - Kimia';
+
+            const newItem = {
+                id: Date.now(),
+                title: title,
+                category: cat,
+                type: "3D",
+                author: "Studio 3D EduGrafis",
+                date: new Date().toISOString().split('T')[0],
+                description: desc,
+                sourceText: current3DSourceText,
+                sourceUrl: "",
+                sourceFileName: current3DFileName,
+                sourceFileData: current3DFileData,
+                image: renderer.domElement.toDataURL('image/png')
+            };
+            infographics.unshift(newItem);
+            saveLocalData();
+            renderGallery();
+            pushToGoogleSheets(newItem);
+            showToast("Snapshot Model 3D beserta penjelasannya disimpan ke Galeri!");
+        }
+
+        function downloadElementAsPNG(elementId, filename) {
+            const el = document.getElementById(elementId);
+            html2canvas(el, { scale: 2, useCORS: true }).then(canvas => {
+                const link = document.createElement('a');
+                link.download = filename + '.png';
+                link.href = canvas.toDataURL('image/png');
+                link.click();
+                showToast("Poster infografis berhasil diunduh!");
+            });
+        }
+
+        // --- 8. KONVERTER FILE EXCEL KE INFOGRAFIS GRAFIK ---
+        let excelChart = null;
+        let currentChartType = 'bar';
+        let chartLabels = ['Biologi', 'Kimia', 'Fisika', 'Geografi', 'Matematika'];
+        let chartValues = [88, 84, 81, 90, 86];
+        let uploadedExcelFileName = "";
+        let uploadedExcelFileData = "";
+
+        function initExcelChart() {
+            const ctx = document.getElementById('excelChartCanvas').getContext('2d');
+            if (excelChart) excelChart.destroy();
+            excelChart = new Chart(ctx, {
+                type: currentChartType,
+                data: {
+                    labels: chartLabels,
+                    datasets: [{
+                        label: 'Capaian Pembelajaran',
+                        data: chartValues,
+                        backgroundColor: ['#0284c7', '#0d9488', '#10b981', '#f59e0b', '#6366f1', '#ec4899'],
+                        borderColor: '#ffffff',
+                        borderWidth: 2,
+                        borderRadius: currentChartType === 'bar' ? 8 : 0
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: { legend: { position: 'bottom' } }
+                }
+            });
+        }
+
+        function setChartType(type) {
+            currentChartType = type;
+            document.querySelectorAll('.chart-type-btn').forEach(btn => {
+                btn.classList.remove('bg-sky-600', 'text-white');
+                btn.classList.add('bg-slate-100', 'text-slate-700');
+                if (btn.dataset.type === type) {
+                    btn.classList.add('bg-sky-600', 'text-white');
+                    btn.classList.remove('bg-slate-100', 'text-slate-700');
+                }
+            });
+            initExcelChart();
+        }
+
+        function updateChartConfig() {
+            document.getElementById('rendered-chart-title').textContent = document.getElementById('chart-title-input').value;
+            document.getElementById('rendered-chart-desc').textContent = document.getElementById('chart-desc-input').value;
+            document.getElementById('rendered-chart-source').textContent = document.getElementById('chart-source-input').value;
+        }
+
+        function handleExcelUpload(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+            uploadedExcelFileName = file.name;
+            document.getElementById('excel-uploaded-filename').textContent = "File aktif: " + file.name;
+
+            // Simpan DataURL file Excel asli untuk lampiran sumber di galeri
+            const dataUrlReader = new FileReader();
+            dataUrlReader.onload = (ev) => { uploadedExcelFileData = ev.target.result; };
+            dataUrlReader.readAsDataURL(file);
+
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                const data = new Uint8Array(e.target.result);
+                const workbook = XLSX.read(data, { type: 'array' });
+                const firstSheet = workbook.Sheets[workbook.SheetNames[0]];
+                const rows = XLSX.utils.sheet_to_json(firstSheet, { header: 1 });
+
+                const newLabels = [], newValues = [];
+                for (let i = 1; i < rows.length; i++) {
+                    if (rows[i][0] !== undefined && rows[i][1] !== undefined) {
+                        newLabels.push(String(rows[i][0]));
+                        newValues.push(Number(rows[i][1]) || 0);
+                    }
+                }
+                if (newLabels.length > 0) {
+                    chartLabels = newLabels;
+                    chartValues = newValues;
+                    document.getElementById('chart-title-input').value = file.name.replace(/\.[^/.]+$/, "");
+                    document.getElementById('chart-source-input').value = "Dataset Asli: " + file.name + " (SMAN 7 Pinrang)";
+                    updateChartConfig();
+                    initExcelChart();
+                    showToast("File Excel berhasil dikonversi menjadi grafik!");
+                } else {
+                    showToast("Format tabel Excel tidak terbaca. Pastikan ada 2 kolom.");
+                }
+            };
+            reader.readAsArrayBuffer(file);
+        }
+
+        function downloadSampleExcel() {
+            const wsData = [
+                ["Mata Pelajaran", "Rata-rata Nilai"],
+                ["SAINS - Biologi", 89],
+                ["SAINS - Kimia", 85],
+                ["SAINS - Fisika", 82],
+                ["SAINS - Geografi", 91],
+                ["Matematika", 87]
+            ];
+            const wb = XLSX.utils.book_new();
+            const ws = XLSX.utils.aoa_to_sheet(wsData);
+            XLSX.utils.book_append_sheet(wb, ws, "DataInfografis");
+            XLSX.writeFile(wb, "Contoh_Data_Infografis.xlsx");
+        }
+
+        function downloadChartImage() {
+            downloadElementAsPNG('excel-infographic-card', 'Infografis-Grafik-Excel');
+        }
+
+        function saveChartToGallery() {
+            html2canvas(document.getElementById('excel-infographic-card'), { scale: 2 }).then(canvas => {
+                const title = document.getElementById('chart-title-input').value;
+                const desc = document.getElementById('chart-desc-input').value;
+                const sourceText = document.getElementById('chart-source-input').value;
+
+                const newItem = {
+                    id: Date.now(),
+                    title: title,
+                    category: "Matematika",
+                    type: "2D",
+                    author: "Konverter Excel EduGrafis",
+                    date: new Date().toISOString().split('T')[0],
+                    description: desc,
+                    sourceText: sourceText,
+                    sourceUrl: "",
+                    sourceFileName: uploadedExcelFileName,
+                    sourceFileData: uploadedExcelFileData,
+                    image: canvas.toDataURL('image/png')
+                };
+                infographics.unshift(newItem);
+                saveLocalData();
+                renderGallery();
+                pushToGoogleSheets(newItem);
+                showToast("Infografis grafik beserta file sumbernya disimpan ke Galeri!");
+            });
+        }
+
+        // --- 9. INTEGRASI GOOGLE SHEETS & STORAGE ---
+        function saveLocalData() {
+            try { localStorage.setItem('edugrafis_items', JSON.stringify(infographics)); } catch (e) {}
+        }
+
+        function loadLocalData() {
+            const saved = localStorage.getItem('edugrafis_items');
+            if (saved) {
+                try {
+                    const parsed = JSON.parse(saved);
+                    infographics = parsed.length > 0 ? parsed : [...DEFAULT_INFOGRAPHICS];
+                } catch (e) {
+                    infographics = [...DEFAULT_INFOGRAPHICS];
+                }
+            } else {
+                infographics = [...DEFAULT_INFOGRAPHICS];
+            }
+        }
+
+        function saveAppsScriptUrl() {
+            const url = document.getElementById('apps-script-url').value.trim();
+            appsScriptUrl = url;
+            localStorage.setItem('edugrafis_sheets_url', url);
+            updateConnectionStatus();
+            if (url) syncFromGoogleSheets();
+        }
+
+        function updateConnectionStatus() {
+            const statusEl = document.getElementById('connection-status');
+            if (appsScriptUrl) {
+                document.getElementById('apps-script-url').value = appsScriptUrl;
+                statusEl.innerHTML = `Status: <span class="text-emerald-600 font-bold">Terhubung ke Google Sheets Apps Script</span>`;
+            }
+        }
+
+        async function syncFromGoogleSheets() {
+            if (!appsScriptUrl) {
+                showToast("Masukkan URL Web App di tab Google Sheets terlebih dahulu.");
+                return;
+            }
+            const icon = document.getElementById('sync-icon');
+            icon.classList.add('fa-spin');
+            try {
+                const res = await fetch(appsScriptUrl);
+                const data = await res.json();
+                if (Array.isArray(data) && data.length > 0) {
+                    infographics = [...data.reverse(), ...DEFAULT_INFOGRAPHICS];
+                    saveLocalData();
+                    renderGallery();
+                    showToast(`Berhasil membaca ${data.length} data dari Google Sheets!`);
+                } else {
+                    showToast("Database Google Sheets masih kosong.");
+                }
+            } catch (err) {
+                showToast("Gagal membaca Google Sheets. Periksa izin akses Web App.");
+            } finally {
+                icon.classList.remove('fa-spin');
+            }
+        }
+
+        async function pushToGoogleSheets(item) {
+            if (!appsScriptUrl) return;
+            try {
+                await fetch(appsScriptUrl, {
+                    method: 'POST',
+                    mode: 'no-cors',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(item)
+                });
+            } catch (e) {}
+        }
+
+        function copyAppsScriptCode() {
+            const code = document.getElementById('apps-script-code').textContent;
+            navigator.clipboard.writeText(code);
+            showToast("Kode Google Apps Script disalin ke clipboard!");
+        }
+
+        // --- INISIALISASI SAAT HALAMAN DIMUAT ---
+        window.onload = function() {
+            if (sessionStorage.getItem('edugrafis_teacher_auth') === 'true') {
+                isTeacherLoggedIn = true;
+            }
+            updateTeacherUI();
+            loadSchoolAndLapasData();
+            loadLocalData();
+            renderGallery();
+            initExcelChart();
+            updateConnectionStatus();
+            if (appsScriptUrl) syncFromGoogleSheets();
+        };
+    </script>
+</body>
+</html>
